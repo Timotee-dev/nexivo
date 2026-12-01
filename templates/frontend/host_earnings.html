@@ -11,23 +11,64 @@
       </div>
     </div>
 
-    <div class="stat-grid" style="margin-bottom:32px">
+    <div class="stat-grid" style="margin-bottom:20px">
       <div class="stat-card stat-card--gold">
-        <div class="stat-card__label">Total Revenue</div>
+        <div class="stat-card__label">Ticket Sales (gross)</div>
         <div class="stat-card__value" id="e-total">—</div>
+        <div class="text-muted" style="font-size:.75rem;margin-top:4px">Total paid by customers</div>
       </div>
       <div class="stat-card">
         <div class="stat-card__label">Last 30 Days</div>
         <div class="stat-card__value" id="e-30d">—</div>
+        <div class="text-muted" style="font-size:.75rem;margin-top:4px">Gross sales</div>
       </div>
       <div class="stat-card">
         <div class="stat-card__label">Current Balance</div>
         <div class="stat-card__value" id="e-balance">—</div>
+        <div class="text-muted" style="font-size:.75rem;margin-top:4px">Your 95% share, before processor fees</div>
       </div>
       <div class="stat-card">
         <div class="stat-card__label">Tickets Sold</div>
         <div class="stat-card__value" id="e-tickets">—</div>
       </div>
+    </div>
+
+    <!-- How earnings are calculated. Hosts were reading gross sales as their
+         own earnings and asking where the difference had gone. -->
+    <div class="chart-card" style="margin-bottom:28px;border-left:3px solid var(--gold)">
+      <div class="chart-card__title" style="margin-bottom:12px">How your earnings are calculated</div>
+      <div class="table-wrap">
+        <table class="table" style="font-size:.875rem">
+          <tbody>
+            <tr>
+              <td>Ticket sales (what customers paid)</td>
+              <td style="text-align:right;font-weight:600" id="c-gross">—</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Nexivo commission (5%)</td>
+              <td class="text-error" style="text-align:right" id="c-commission">—</td>
+            </tr>
+            <tr>
+              <td><strong>Your share (95%)</strong></td>
+              <td style="text-align:right;font-weight:700" id="c-share">—</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Paystack transaction fee (1.5% + ₦100 per purchase, capped ₦2,000)</td>
+              <td class="text-muted" style="text-align:right">deducted at payout</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-muted" style="font-size:.8125rem;line-height:1.7;margin-top:14px">
+        Nexivo keeps <strong>5%</strong> of every ticket sold. The remaining <strong>95%</strong> is yours and is what
+        you see credited in the ledger below.
+        <br>
+        One thing to note: Paystack, the payment provider, charges its own transaction fee
+        (<strong>1.5% + ₦100 per purchase, capped at ₦2,000</strong>) and takes it from your side of the split before
+        the money reaches your bank. So the amount that lands in your account is slightly lower than the 95% shown
+        here — typically around <strong>91–92%</strong> of gross sales. That gap is Paystack's fee, not a Nexivo
+        charge, and nothing is being withheld from you.
+      </p>
     </div>
 
     <div class="chart-card" style="margin-bottom:28px">
@@ -63,6 +104,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('e-30d').textContent = `₦${Number(analytics.revenue_last_30_days).toLocaleString()}`;
     document.getElementById('e-balance').textContent = `₦${Number(balance.balance).toLocaleString()}`;
     document.getElementById('e-tickets').textContent = Number(analytics.total_tickets_sold).toLocaleString();
+
+    // Commission breakdown, from the same gross figure shown above.
+    const naira = n => `₦${Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+    const gross = Number(analytics.total_revenue) || 0;
+    document.getElementById('c-gross').textContent = naira(gross);
+    document.getElementById('c-commission').textContent = `− ${naira(gross * 0.05)}`;
+    document.getElementById('c-share').textContent = naira(gross * 0.95);
 
     if (analytics.revenue_by_day?.length) {
       Charts.bar('earnings-chart', analytics.revenue_by_day.map(r => r.day), analytics.revenue_by_day.map(r => parseFloat(r.revenue)));

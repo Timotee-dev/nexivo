@@ -210,9 +210,26 @@ class Event(models.Model):
         return self.ticket_types.exists() and self.total_tickets_remaining == 0
 
     def publish(self):
+        """
+        Put the event live: visible to the public and open for ticket sales.
+
+        This is deliberately a single step. An earlier two-step flow announced
+        an event as UPCOMING first and required a second, separate click to
+        open sales — hosts clicked once, assumed they were done, and their
+        events never sold a ticket.
+        """
         self.status = self.Status.PUBLISHED
-        self.published_at = timezone.now()
+        if not self.published_at:
+            self.published_at = timezone.now()
         self.save(update_fields=["status", "published_at"])
+
+    def go_live(self):
+        """
+        Alias for publish(), kept because EventGoLiveView still calls it and
+        events created under the old flow may still be sitting at UPCOMING.
+        Without this, those events cannot be rescued at all.
+        """
+        self.publish()
 
 
 class EventGallery(models.Model):

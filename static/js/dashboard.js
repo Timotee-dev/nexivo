@@ -117,12 +117,13 @@ async function loadHostEvents() {
     container.innerHTML = data.results.map(event => {
       const safeTitle = event.title.replace(/'/g, "\\'");
       let actionBtns = '';
-      if (event.status === 'draft' || event.status === 'pending_review') {
-        actionBtns = `<button class="btn btn--gold btn--sm" onclick="announceEvent('${event.slug}', this)">📣 Announce</button>`;
-      } else if (event.status === 'upcoming') {
+      // One click publishes: the event goes live AND ticket sales open.
+      // 'upcoming' is included so events stranded by the old two-step flow
+      // can still be published with the same single button.
+      if (event.status === 'draft' || event.status === 'pending_review' || event.status === 'upcoming') {
         actionBtns = `
           <a href="/events/${event.slug}/" class="btn btn--ghost btn--sm" target="_blank">Preview</a>
-          <button class="btn btn--gold btn--sm" onclick="goLiveEvent('${event.slug}', this)" title="Go live — enable ticket sales and appear on home page">🚀 Go Live</button>`;
+          <button class="btn btn--gold btn--sm" onclick="publishEvent('${event.slug}', this)" title="Publish — your event goes live and ticket sales open immediately">🚀 Publish Event</button>`;
       } else {
         actionBtns = `<a href="/events/${event.slug}/" class="btn btn--ghost btn--sm" target="_blank">View</a>`;
       }
@@ -141,31 +142,25 @@ async function loadHostEvents() {
   } catch { Toast.error('Failed to load your events.'); }
 }
 
-async function announceEvent(slug, btn) {
-  btn.disabled = true; btn.textContent = 'Announcing…';
+async function publishEvent(slug, btn) {
+  if (btn.dataset.busy === '1') return;   // guard against double clicks
+  btn.dataset.busy = '1';
+  btn.disabled = true; btn.textContent = 'Publishing…';
   try {
     await Api.post(`/events/${slug}/publish/`);
-    Toast.success('Event announced! It\'s now visible in the Upcoming section. Click "Go Live" when you\'re ready to open ticket sales.');
+    Toast.success('🚀 Your event is LIVE! Ticket sales are open and it\'s visible on the home page.');
     loadHostEvents();
   } catch(err) {
-    Toast.error(err?.detail || 'Could not announce event.');
-    btn.disabled = false; btn.textContent = '📣 Announce';
+    Toast.error(err?.detail || 'Could not publish event.');
+    btn.dataset.busy = '0';
+    btn.disabled = false; btn.textContent = '🚀 Publish Event';
   }
 }
-window.announceEvent = announceEvent;
+window.publishEvent = publishEvent;
 
-async function goLiveEvent(slug, btn) {
-  btn.disabled = true; btn.textContent = 'Going Live…';
-  try {
-    await Api.post(`/events/${slug}/go-live/`);
-    Toast.success('🚀 Your event is now LIVE! Ticket sales are open and it\'s visible on the home page.');
-    loadHostEvents();
-  } catch(err) {
-    Toast.error(err?.detail || 'Could not go live. Check your bank account settings.');
-    btn.disabled = false; btn.textContent = '🚀 Go Live';
-  }
-}
-window.goLiveEvent = goLiveEvent;
+// Back-compat: older pages/buttons may still reference these names.
+window.announceEvent = publishEvent;
+window.goLiveEvent = publishEvent;
 
 async function deleteEvent(slug, title) {
   // Show inline confirmation instead of browser confirm() which is blocked in artifacts
