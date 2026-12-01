@@ -1,1022 +1,835 @@
 {% extends "base.html" %}
-{% block title %}Discover Events{% endblock %}
-{% block extra_css %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Inter:wght@400;500;600;700&display=swap">
-<style>
-/* ═══ HOME PAGE — Cinematic Dark Design ═══════════════════════════════ */
-*, *::before, *::after { box-sizing: border-box; }
-body { overflow-x: hidden; }
+{% block title %}Discover Events — Nexivo{% endblock %}
+{% block content %}
 
-/* ── Hero ──────────────────────────────────────────────────────────── */
-.hero {
+<style>
+/* ── HOME PAGE SPECIFIC ── */
+.hero-v2 {
   position: relative;
-  min-height: 100vh;
+  min-height: 680px;
   display: flex;
   align-items: center;
   overflow: hidden;
-  background: #080808;
+  background: #090909;
 }
-.hero__bg {
+.hero-v2__bg {
   position: absolute;
   inset: 0;
-  background-image: url('https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=1800&q=80');
+  background-image: url('/static/img/hero-bg.jpg');
   background-size: cover;
-  background-position: center 30%;
-  transform: scale(1.05);
+  background-position: center top;
+  opacity: .45;
+  transform: scale(1.04);
   transition: transform 8s ease;
 }
-.hero__bg::after {
-  content: '';
+.hero-v2__bg-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 120% 80% at 60% 20%, rgba(212,175,70,.18) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 60% at 20% 80%, rgba(180,120,30,.12) 0%, transparent 60%),
+    linear-gradient(160deg, #0e0a02 0%, #090909 40%, #0c0c0c 100%);
+}
+.hero-v2__overlay {
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    105deg,
-    rgba(8,8,8,.92) 0%,
-    rgba(8,8,8,.75) 45%,
-    rgba(8,8,8,.35) 75%,
-    rgba(8,8,8,.55) 100%
+    to right,
+    rgba(9,9,9,.92) 0%,
+    rgba(9,9,9,.7) 45%,
+    rgba(9,9,9,.2) 100%
   );
 }
-.hero__inner {
+.hero-v2__overlay-bottom {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 200px;
+  background: linear-gradient(to top, #090909, transparent);
+}
+.hero-v2__content {
   position: relative;
   z-index: 2;
-  width: 100%;
-  max-width: 1280px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 120px 48px 80px;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 1fr 420px;
-  gap: 60px;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
+  padding: 0 24px;
+  width: 100%;
+  padding-top: 80px;
+  padding-bottom: 80px;
 }
-.hero__inner > * { min-width: 0; overflow-wrap: break-word; word-break: break-word; }
-.hero__eyebrow {
+.hero-v2__eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: .6875rem;
+  font-size: .7rem;
   font-weight: 700;
-  letter-spacing: .2em;
+  letter-spacing: .18em;
   text-transform: uppercase;
-  color: #D4AF46;
+  color: var(--gold);
   margin-bottom: 24px;
 }
-.hero__eyebrow::before,
-.hero__eyebrow::after {
+.hero-v2__eyebrow::before {
   content: '';
   display: block;
-  width: 32px;
+  width: 28px;
   height: 1px;
-  background: #D4AF46;
-  opacity: .6;
+  background: var(--gold);
+  opacity: .7;
 }
-.hero__title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(3rem, 6vw, 5.5rem);
-  font-weight: 900;
-  line-height: 1.05;
+.hero-v2__title {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 6.5vw, 5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -.03em;
+  max-width: 640px;
+  margin-bottom: 22px;
   color: #F7F5F0;
-  margin: 0 0 24px;
 }
-.hero__title em {
+.hero-v2__title em {
   font-style: italic;
-  color: #D4AF46;
+  color: var(--gold);
 }
-.hero__sub {
+.hero-v2__sub {
   font-size: 1.0625rem;
   color: rgba(247,245,240,.65);
-  line-height: 1.7;
-  max-width: min(520px, 100%);
-  margin-bottom: 40px;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
+  max-width: 480px;
+  line-height: 1.75;
+  margin-bottom: 44px;
 }
-.hero__search {
+.hero-v2__search-wrap {
+  max-width: 560px;
+}
+.hero-v2__search {
   display: flex;
-  gap: 0;
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.14);
+  background: rgba(20,20,20,.9);
+  border: 1.5px solid rgba(255,255,255,.14);
   border-radius: 12px;
   overflow: hidden;
-  width: 100%;
-  max-width: 540px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.5);
   backdrop-filter: blur(12px);
-  box-sizing: border-box;
+  transition: border-color .2s;
 }
-.hero__search input {
+.hero-v2__search:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 8px 40px rgba(0,0,0,.5), 0 0 0 3px rgba(212,175,70,.12);
+}
+.hero-v2__search input {
   flex: 1;
-  min-width: 0;
+  padding: 16px 20px;
+  font-size: .9375rem;
   background: transparent;
+  color: #F7F5F0;
   border: none;
   outline: none;
-  padding: 16px 20px;
-  color: #F7F5F0;
-  font-size: .9375rem;
-  box-sizing: border-box;
 }
-.hero__search input::placeholder { color: rgba(247,245,240,.4); }
-.hero__search button {
-  flex-shrink: 0;
-  background: #D4AF46;
-  border: none;
+.hero-v2__search input::placeholder { color: rgba(255,255,255,.3); }
+.hero-v2__search button {
+  padding: 0 28px;
+  background: var(--gold);
   color: #0a0a0a;
   font-weight: 700;
   font-size: .875rem;
-  padding: 0 24px;
+  letter-spacing: .03em;
+  border: none;
   cursor: pointer;
   transition: background .2s;
   white-space: nowrap;
 }
-.hero__search button:hover { background: #c49f36; }
-.hero__cats {
+.hero-v2__search button:hover { background: var(--gold-hi); }
+.hero-v2__chips {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+  flex-wrap: wrap;
   margin-top: 24px;
 }
-.hero__cat {
+.hero-v2__chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: rgba(255,255,255,.07);
   border: 1px solid rgba(255,255,255,.12);
-  border-radius: 100px;
-  color: rgba(247,245,240,.8);
-  font-size: .8125rem;
+  border-radius: 40px;
+  font-size: .8rem;
   font-weight: 500;
+  color: rgba(247,245,240,.7);
+  background: rgba(255,255,255,.04);
+  cursor: pointer;
+  transition: all .2s;
   text-decoration: none;
-  transition: background .2s, border-color .2s, color .2s;
 }
-.hero__cat:hover {
-  background: rgba(212,175,70,.15);
-  border-color: rgba(212,175,70,.4);
-  color: #D4AF46;
+.hero-v2__chip:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(212,175,70,.08);
 }
 
-/* Live event card floating on hero */
-.hero__live-card {
-  background: rgba(15,15,15,.85);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255,255,255,.1);
-  border-radius: 20px;
-  overflow: hidden;
-  box-shadow: 0 32px 80px rgba(0,0,0,.6);
-}
-.hero__live-label {
-  background: #D4AF46;
-  color: #0a0a0a;
-  font-size: .65rem;
-  font-weight: 800;
-  letter-spacing: .15em;
-  text-transform: uppercase;
-  padding: 6px 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.hero__live-label::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #0a0a0a;
-  animation: pulse 1.5s infinite;
-}
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .3; }
-}
-.hero__live-img {
-  width: 100%;
-  height: 220px;
-  object-fit: cover;
-  display: block;
-  background: #1a1a1a;
-}
-.hero__live-body {
-  padding: 20px;
-}
-.hero__live-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.hero__live-date-box {
-  background: rgba(212,175,70,.15);
-  border: 1px solid rgba(212,175,70,.25);
-  border-radius: 8px;
-  padding: 6px 10px;
-  text-align: center;
-  line-height: 1.2;
-}
-.hero__live-date-box .day {
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #D4AF46;
-  display: block;
-}
-.hero__live-date-box .mon {
-  font-size: .625rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: rgba(212,175,70,.7);
-}
-.hero__live-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #F7F5F0;
-  margin: 0 0 4px;
-}
-.hero__live-venue {
-  font-size: .8125rem;
-  color: rgba(247,245,240,.5);
-  margin-bottom: 16px;
-}
-.hero__live-price {
-  font-size: 1rem;
-  font-weight: 700;
-  color: #D4AF46;
-  margin-bottom: 14px;
-}
-.hero__live-btn {
-  display: block;
-  width: 100%;
-  padding: 12px;
-  background: #D4AF46;
-  color: #0a0a0a;
-  font-weight: 700;
-  font-size: .9375rem;
-  text-align: center;
-  border-radius: 10px;
-  text-decoration: none;
-  transition: background .2s;
-}
-.hero__live-btn:hover { background: #c49f36; }
-
-/* ── Section layout ─────────────────────────────────────────────── */
-.home-section {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 80px 48px;
-  box-sizing: border-box;
-  width: 100%;
-}
-.section-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: 36px;
-  flex-wrap: wrap;
-  gap: 12px;
-  width: 100%;
-  min-width: 0;
-}
-.section-eyebrow {
-  font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: #D4AF46;
-  margin-bottom: 8px;
-}
-.section-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-  font-weight: 700;
-  color: #F7F5F0;
-  margin: 0;
-}
-.section-sub {
-  font-size: .9375rem;
-  color: rgba(247,245,240,.5);
-  margin-top: 4px;
-}
-.view-all {
-  font-size: .875rem;
-  color: rgba(247,245,240,.5);
-  text-decoration: none;
-  border: 1px solid rgba(255,255,255,.12);
-  padding: 8px 18px;
-  border-radius: 100px;
-  transition: color .2s, border-color .2s;
-  white-space: nowrap;
-}
-.view-all:hover { color: #D4AF46; border-color: rgba(212,175,70,.4); }
-
-/* ── Event cards ─────────────────────────────────────────────────── */
-.ev-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 20px;
-}
+/* ── Event Cards v2 — with photo, date badge, overlay CTA ── */
 .ev-card {
-  background: #111;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 16px;
+  position: relative;
+  border-radius: var(--radius-lg);
   overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
   text-decoration: none;
   display: block;
-  transition: transform .25s, box-shadow .25s, border-color .25s;
+  color: inherit;
 }
 .ev-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 20px 60px rgba(0,0,0,.5);
-  border-color: rgba(212,175,70,.25);
-}
-.ev-card__img {
-  width: 100%;
-  height: 190px;
-  object-fit: cover;
-  display: block;
-  background: #1a1a1a;
-  position: relative;
+  transform: translateY(-6px);
+  box-shadow: 0 20px 60px rgba(0,0,0,.7);
+  border-color: rgba(212,175,70,.4);
 }
 .ev-card__img-wrap {
-  position: relative;
-  height: 190px;
+  aspect-ratio: 4/3;
   overflow: hidden;
-  background: #1a1a1a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: var(--surface-2);
+  position: relative;
 }
 .ev-card__img-wrap img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform .5s ease;
+}
+.ev-card:hover .ev-card__img-wrap img { transform: scale(1.07); }
+.ev-card__img-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(9,9,9,.8) 0%, transparent 50%);
+  transition: opacity .25s;
+}
+.ev-card:hover .ev-card__img-overlay { opacity: .6; }
+
+/* Date badge — top left */
+.ev-card__date-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: rgba(9,9,9,.85);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  padding: 6px 10px;
+  text-align: center;
+  line-height: 1;
+}
+.ev-card__date-badge .day {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--gold);
+  font-family: var(--font-display);
   display: block;
 }
-.ev-card__placeholder {
-  font-size: 2.5rem;
-  opacity: .3;
-}
-.ev-card__badges {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.ev-card__badge {
+.ev-card__date-badge .month {
   font-size: .625rem;
   font-weight: 700;
   letter-spacing: .08em;
   text-transform: uppercase;
-  padding: 4px 8px;
-  border-radius: 6px;
+  color: rgba(255,255,255,.6);
+  display: block;
+  margin-top: 2px;
 }
-.ev-card__badge--featured { background: #D4AF46; color: #0a0a0a; }
-.ev-card__badge--trending { background: rgba(239,68,68,.9); color: #fff; }
-.ev-card__badge--hot { background: rgba(251,146,60,.9); color: #fff; }
-.ev-card__badge--upcoming { background: rgba(59,130,246,.85); color: #fff; }
+
+/* Status badge — top right */
+.ev-card__status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.ev-card__status--featured { background: var(--gold); color: #0a0a0a; }
+.ev-card__status--trending  { background: rgba(239,68,68,.85); color: #fff; }
+.ev-card__status--free      { background: rgba(45,154,107,.85); color: #fff; }
+.ev-card__status--hot       { background: rgba(239,68,68,.85); color: #fff; }
+
+/* Get Tickets overlay — bottom of image */
+.ev-card__cta {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: var(--gold);
+  color: #0a0a0a;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  padding: 7px 14px;
+  border-radius: 6px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.ev-card:hover .ev-card__cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Card body */
 .ev-card__body {
-  padding: 16px 18px 18px;
+  padding: 18px 18px 16px;
 }
 .ev-card__cat {
   font-size: .7rem;
   font-weight: 700;
-  letter-spacing: .1em;
+  letter-spacing: .08em;
   text-transform: uppercase;
-  color: #D4AF46;
-  margin-bottom: 6px;
+  color: var(--text-mute);
+  margin-bottom: 8px;
 }
 .ev-card__title {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: var(--font-display);
   font-size: 1rem;
-  font-weight: 700;
-  color: #F7F5F0;
-  margin: 0 0 10px;
-  line-height: 1.35;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+  margin-bottom: 10px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .ev-card__meta {
-  font-size: .8rem;
-  color: rgba(247,245,240,.45);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 14px;
-}
-.ev-card__meta span {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+  font-size: .8rem;
+  color: var(--text-mute);
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.ev-card__meta svg {
+  width: 13px; height: 13px;
+  flex-shrink: 0;
+  opacity: .6;
 }
 .ev-card__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid rgba(255,255,255,.07);
-  padding-top: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: rgba(255,255,255,.02);
 }
 .ev-card__price {
   font-size: .9375rem;
   font-weight: 700;
-  color: #D4AF46;
+  color: var(--gold);
 }
-.ev-card__price--free { color: #4ade80; }
-.ev-card__cta {
-  font-size: .8rem;
+.ev-card__price--free { color: var(--success); }
+.ev-card__btn {
+  font-size: .75rem;
   font-weight: 600;
-  color: rgba(247,245,240,.6);
-  background: rgba(255,255,255,.06);
-  padding: 6px 14px;
-  border-radius: 8px;
-  transition: background .2s, color .2s;
+  color: var(--text-sub);
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: all .18s;
 }
-.ev-card:hover .ev-card__cta {
-  background: rgba(212,175,70,.15);
-  color: #D4AF46;
-}
-
-/* Skeleton */
-.ev-card__skeleton {
-  background: linear-gradient(90deg, #1a1a1a 25%, #222 50%, #1a1a1a 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-}
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+.ev-card:hover .ev-card__btn {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
-/* ── Categories ──────────────────────────────────────────────────── */
-.cats-row {
+/* ── Trending row — wider, shorter aspect ── */
+.ev-card--row .ev-card__img-wrap { aspect-ratio: 16/9; }
+
+/* ── Category chips section ── */
+.cats-section {
+  padding: 48px 0 8px;
+}
+.cats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(7, 1fr);
   gap: 12px;
 }
-.cat-tile {
+.cat-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 24px 12px;
-  background: rgba(255,255,255,.04);
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 16px;
+  padding: 20px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   text-decoration: none;
-  transition: background .2s, border-color .2s, transform .2s;
-  cursor: pointer;
-}
-.cat-tile:hover {
-  background: rgba(212,175,70,.08);
-  border-color: rgba(212,175,70,.25);
-  transform: translateY(-2px);
-}
-.cat-tile__icon {
-  font-size: 1.75rem;
-  line-height: 1;
-}
-.cat-tile__name {
+  color: var(--text-sub);
   font-size: .8125rem;
-  font-weight: 600;
-  color: rgba(247,245,240,.7);
+  font-weight: 500;
+  transition: all .2s;
   text-align: center;
 }
-.cat-tile:hover .cat-tile__name { color: #D4AF46; }
-
-/* ── Host CTA ─────────────────────────────────────────────────────── */
-.host-cta-block {
-  background: linear-gradient(135deg, #0f0f0f 0%, #1a1400 50%, #0f0f0f 100%);
-  border: 1px solid rgba(212,175,70,.2);
-  border-radius: 24px;
-  padding: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 40px;
-  position: relative;
-  overflow: hidden;
+.cat-item:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(212,175,70,.05);
+  transform: translateY(-3px);
 }
-.host-cta-block::before {
-  content: '';
-  position: absolute;
-  top: -100px;
-  right: -100px;
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(212,175,70,.1) 0%, transparent 70%);
-  pointer-events: none;
-}
-.host-cta-block__img {
-  width: 380px;
-  height: 240px;
-  border-radius: 16px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: #1a1a1a;
+.cat-item__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 4rem;
+  font-size: 1.25rem;
+  transition: background .2s;
 }
-.host-cta-block__stats {
-  display: flex;
-  gap: 32px;
-  margin: 24px 0 32px;
+.cat-item:hover .cat-item__icon { background: rgba(212,175,70,.1); }
+
+/* ── Organizer CTA band ── */
+.host-cta {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 64px 56px;
 }
-.host-cta-block__stat span {
-  display: block;
+.host-cta__bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 80% at 100% 50%, rgba(212,175,70,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 0% 100%, rgba(212,175,70,.04) 0%, transparent 60%);
+  pointer-events: none;
 }
-.host-cta-block__stat .num {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #D4AF46;
-  line-height: 1;
+.host-cta__img {
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 45%;
+  background-image: url('/static/img/host-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: .18;
 }
-.host-cta-block__stat .lbl {
-  font-size: .8rem;
-  color: rgba(247,245,240,.5);
-  margin-top: 4px;
-}
-.host-cta-block__features {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 32px;
-}
-.host-cta-block__feat {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: .875rem;
-  color: rgba(247,245,240,.65);
-  background: rgba(255,255,255,.05);
-  padding: 8px 14px;
-  border-radius: 100px;
-  border: 1px solid rgba(255,255,255,.08);
+.host-cta__img::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--surface) 0%, transparent 100%);
 }
 
-/* ── Why choose section ──────────────────────────────────────────── */
+/* ── Why Nexivo bar ── */
 .why-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
 }
-.why-card {
-  background: rgba(255,255,255,.03);
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 16px;
-  padding: 28px 24px;
-  transition: border-color .2s;
+.why-item {
+  padding: 32px 28px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
 }
-.why-card:hover { border-color: rgba(212,175,70,.2); }
-.why-card__icon {
-  font-size: 1.75rem;
-  margin-bottom: 14px;
+.why-item:last-child { border-right: none; }
+.why-item__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(212,175,70,.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
-.why-card__title {
-  font-weight: 700;
-  color: #F7F5F0;
-  margin-bottom: 8px;
+.why-item__icon svg { width: 20px; height: 20px; color: var(--gold); }
+.why-item__title {
   font-size: .9375rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text);
 }
-.why-card__text {
-  font-size: .875rem;
-  color: rgba(247,245,240,.5);
-  line-height: 1.6;
-}
+.why-item__sub { font-size: .8125rem; color: var(--text-mute); line-height: 1.6; }
 
-/* ── Divider ─────────────────────────────────────────────────────── */
-.home-divider {
-  border: none;
-  border-top: 1px solid rgba(255,255,255,.06);
-  margin: 0;
-}
-
-/* ── Responsive ─────────────────────────────────────────────────────── */
-
-/* Tablet */
-@media (max-width: 1024px) {
-  .hero__inner {
-    grid-template-columns: 1fr;
-    padding: 100px 24px 60px;
-  }
-  .hero__live-card { display: none; }
-  .home-section { padding: 60px 24px; }
+@media (max-width: 900px) {
+  .cats-grid { grid-template-columns: repeat(4, 1fr); }
   .why-grid { grid-template-columns: repeat(2, 1fr); }
-  .host-cta-block { flex-direction: column; padding: 40px 24px; }
-  .host-cta-block__img { width: 100%; }
+  .why-item:nth-child(2) { border-right: none; }
+  .why-item:nth-child(3) { border-top: 1px solid var(--border); }
+  .why-item:nth-child(4) { border-top: 1px solid var(--border); border-right: none; }
+  .host-cta { padding: 40px 28px; }
+  .host-cta__img { display: none; }
 }
-
-/* Large phone */
 @media (max-width: 640px) {
-  .hero { min-height: 100svh; align-items: flex-start; }
-  .hero__inner { padding: 56px 20px 40px; overflow: hidden; }
-  .hero__eyebrow { font-size: .65rem; margin-bottom: 16px; }
-  .hero__title { font-size: clamp(2.4rem, 9vw, 3.2rem); margin-bottom: 16px; }
-  .hero__sub { font-size: 1rem; line-height: 1.6; margin-bottom: 24px; max-width: 100%; }
-  .hero__search { max-width: 100%; width: 100%; box-sizing: border-box; border-radius: 10px; }
-  .hero__search input { padding: 14px 16px; font-size: .9375rem; min-width: 0; width: 100%; }
-  .hero__search button { padding: 0 20px; font-size: .875rem; }
-  .hero__cats { gap: 6px; margin-top: 16px; }
-  .hero__cat { font-size: .75rem; padding: 6px 10px; }
-
-  .home-section { padding: 40px 16px; }
-
-  .ev-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-
-  .cats-row { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .cat-tile { padding: 16px 8px; }
-  .cat-tile__icon { font-size: 1.375rem; }
-
-  .why-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-
-  .host-cta-block { padding: 28px 16px; }
-  .host-cta-block__stats { gap: 16px; flex-wrap: wrap; }
-  .host-cta-block__stat .num { font-size: 1.5rem; }
-}
-
-/* Small phone */
-@media (max-width: 420px) {
-  .ev-grid { grid-template-columns: 1fr; }
-  .cats-row { grid-template-columns: repeat(3, 1fr); }
-  .hero__cat { display: none; }
-  .hero__cat:nth-child(-n+3) { display: inline-flex; }
+  .cats-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .why-grid { grid-template-columns: 1fr; }
+  .why-item { border-right: none; border-bottom: 1px solid var(--border); }
+  .why-item:last-child { border-bottom: none; }
 }
 </style>
-{% endblock %}
 
-{% block content %}
+<!-- ════════════════════════════════════════════════════════════════
+     HERO
+═════════════════════════════════════════════════════════════════ -->
+<section class="hero-v2">
+  <div class="hero-v2__bg-fallback"></div>
+  <div class="hero-v2__bg" id="hero-bg-img" style="display:none"></div>
+  <div class="hero-v2__overlay"></div>
+  <div class="hero-v2__overlay-bottom"></div>
 
-<!-- ══ HERO ═════════════════════════════════════════════════════════════ -->
-<section class="hero">
-  <div class="hero__bg" id="hero-bg"></div>
-  <div class="hero__inner">
-    <div>
-      <div class="hero__eyebrow">Nigeria's #1 Event Platform</div>
-      <h1 class="hero__title">
-        Real Events.<br>
-        <em>Unforgettable</em><br>
-        Moments.
-      </h1>
-      <p class="hero__sub">Discover, book, and attend the best events — concerts, parties, festivals, conferences, and more.</p>
+  <div class="hero-v2__content">
+    <div class="hero-v2__eyebrow">Nigeria's Premium Event Ticketing Platform</div>
+    <h1 class="hero-v2__title">
+      Real Events.<br>
+      <em style="background:linear-gradient(135deg,#F8E78B 0%,var(--gold) 40%,#B5892A 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;display:inline-block">Unforgettable<br>Moments.</em>
+    </h1>
+    <p class="hero-v2__sub">Discover, book, and attend the best events — concerts, parties, festivals, conferences, and more.</p>
 
-      <form class="hero__search" onsubmit="heroSearch(event)">
-        <input id="hero-q" type="text" placeholder="Search for events, artists, venues…" autocomplete="off">
-        <button type="submit">Search</button>
-      </form>
-
-      <div class="hero__cats" id="hero-cats">
-        <a href="/events/?category=concerts" class="hero__cat">🎵 Concerts</a>
-        <a href="/events/?category=parties" class="hero__cat">🎉 Parties</a>
-        <a href="/events/?category=festivals" class="hero__cat">🎪 Festivals</a>
-        <a href="/events/?category=conferences" class="hero__cat">💼 Conferences</a>
-        <a href="/events/?category=workshops" class="hero__cat">🎓 Workshops</a>
-        <a href="/events/" class="hero__cat">··· More</a>
+    <div class="hero-v2__search-wrap">
+      <div class="hero-v2__search">
+        <svg style="margin-left:18px;flex-shrink:0;opacity:.4" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" placeholder="Search for events, artists, venues…" id="hero-search" autocomplete="off"
+               onkeydown="if(event.key==='Enter') window.location='/events/?search='+encodeURIComponent(this.value)">
+        <button onclick="window.location='/events/?search='+encodeURIComponent(document.getElementById('hero-search').value)">Search</button>
       </div>
-    </div>
 
-    <!-- Live event card -->
-    <div class="hero__live-card" id="hero-live-card">
-      <div class="hero__live-label">Live on Nexivo</div>
-      <div class="hero__live-img" id="hero-live-img" style="display:flex;align-items:center;justify-content:center;font-size:3rem">🎤</div>
-      <div class="hero__live-body">
-        <div class="hero__live-date" id="hero-live-date"></div>
-        <div class="hero__live-title" id="hero-live-title">Loading…</div>
-        <div class="hero__live-venue" id="hero-live-venue"></div>
-        <div class="hero__live-price" id="hero-live-price"></div>
-        <a class="hero__live-btn" id="hero-live-btn" href="/events/">Get Tickets</a>
+      <div class="hero-v2__chips" id="category-chips">
+        <a href="/events/?event_type=concerts" class="hero-v2__chip">🎵 Concerts</a>
+        <a href="/events/?event_type=parties" class="hero-v2__chip">🎉 Parties</a>
+        <a href="/events/?event_type=festivals" class="hero-v2__chip">🎪 Festivals</a>
+        <a href="/events/?event_type=conferences" class="hero-v2__chip">💼 Conferences</a>
+        <a href="/events/?event_type=workshops" class="hero-v2__chip">🎓 Workshops</a>
+        <a href="/events/" class="hero-v2__chip">••• More</a>
       </div>
     </div>
   </div>
 </section>
 
-<hr class="home-divider">
+<div class="container">
 
-<!-- ══ TRENDING EVENTS ══════════════════════════════════════════════════ -->
-<section class="home-section">
-  <div class="section-head">
-    <div>
-      <div class="section-eyebrow">🔥 Hottest Right Now</div>
-      <h2 class="section-title">Trending Events</h2>
-      <p class="section-sub">The most-booked events happening across Nigeria.</p>
-    </div>
-    <a href="/events/" class="view-all">View all →</a>
-  </div>
-  <div class="ev-grid" id="trending-grid">
-    {% for i in "12345678" %}
-    <div class="ev-card" style="pointer-events:none">
-      <div class="ev-card__img-wrap ev-card__skeleton" style="height:190px"></div>
-      <div class="ev-card__body">
-        <div class="ev-card__skeleton" style="height:9px;border-radius:4px;width:40%;margin-bottom:10px"></div>
-        <div class="ev-card__skeleton" style="height:16px;border-radius:4px;margin-bottom:8px"></div>
-        <div class="ev-card__skeleton" style="height:9px;border-radius:4px;width:65%;margin-bottom:8px"></div>
-        <div class="ev-card__skeleton" style="height:9px;border-radius:4px;width:50%"></div>
+  <!-- ── Trending Events ── -->
+  <section style="padding-top:64px">
+    <div class="flex-between" style="margin-bottom:32px">
+      <div>
+        <p style="font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--crimson);margin-bottom:6px;display:flex;align-items:center;gap:8px"><span style="display:inline-block;width:20px;height:1.5px;background:var(--crimson);border-radius:2px"></span>Right Now</p>
+        <h2 class="font-display" style="font-size:1.625rem;font-weight:700;letter-spacing:-.02em">Trending Events</h2>
+        <p class="text-sub" style="margin-top:4px;font-size:.875rem">The hottest events happening right now.</p>
       </div>
+      <a href="/events/" class="btn btn--ghost btn--sm">View all →</a>
     </div>
-    {% endfor %}
-  </div>
-</section>
-
-<hr class="home-divider">
-
-<!-- ══ UPCOMING EVENTS ══════════════════════════════════════════════════ -->
-<section class="home-section" id="upcoming-section" style="display:none">
-  <div class="section-head">
-    <div>
-      <div class="section-eyebrow">🕐 Coming Soon</div>
-      <h2 class="section-title">Upcoming Events</h2>
-      <p class="section-sub">Events announced by hosts — ticket sales opening soon.</p>
-    </div>
-    <a href="/events/upcoming/" class="view-all">View all →</a>
-  </div>
-  <div class="ev-grid" id="upcoming-grid"></div>
-</section>
-
-<hr class="home-divider" id="upcoming-divider" style="display:none">
-
-<!-- ══ CATEGORIES ════════════════════════════════════════════════════════ -->
-<section class="home-section">
-  <div class="section-head">
-    <div>
-      <div class="section-eyebrow">Browse by Type</div>
-      <h2 class="section-title">Popular Categories</h2>
-    </div>
-    <a href="/events/" class="view-all">View all →</a>
-  </div>
-  <div class="cats-row" id="cats-row">
-    <a href="/events/?category=concerts" class="cat-tile"><div class="cat-tile__icon">🎵</div><span class="cat-tile__name">Concerts</span></a>
-    <a href="/events/?category=parties" class="cat-tile"><div class="cat-tile__icon">🎉</div><span class="cat-tile__name">Parties</span></a>
-    <a href="/events/?category=festivals" class="cat-tile"><div class="cat-tile__icon">🎪</div><span class="cat-tile__name">Festivals</span></a>
-    <a href="/events/?category=conferences" class="cat-tile"><div class="cat-tile__icon">💼</div><span class="cat-tile__name">Conferences</span></a>
-    <a href="/events/?category=workshops" class="cat-tile"><div class="cat-tile__icon">🎓</div><span class="cat-tile__name">Workshops</span></a>
-    <a href="/events/?category=sports" class="cat-tile"><div class="cat-tile__icon">⚽</div><span class="cat-tile__name">Sports</span></a>
-    <a href="/events/?category=comedy" class="cat-tile"><div class="cat-tile__icon">🎤</div><span class="cat-tile__name">Comedy</span></a>
-    <a href="/events/" class="cat-tile"><div class="cat-tile__icon">✦</div><span class="cat-tile__name">More</span></a>
-  </div>
-</section>
-
-<hr class="home-divider">
-
-<!-- ══ HOST CTA ════════════════════════════════════════════════════════ -->
-<section class="home-section">
-  <div class="host-cta-block">
-    <div>
-      <div class="section-eyebrow">For Event Organizers</div>
-      <h2 class="section-title" style="font-size:clamp(1.75rem,3vw,2.5rem);margin-bottom:8px">
-        Planning an Event?<br>
-        <span style="color:rgba(247,245,240,.4);font-weight:400;font-size:.7em;font-style:italic">We've got you covered.</span>
-      </h2>
-      <div class="host-cta-block__stats">
-        <div class="host-cta-block__stat">
-          <span class="num">92%</span>
-          <span class="lbl">Sell-out rate</span>
+    <div class="grid-4" id="trending-grid">
+      {% for i in "1234" %}
+      <div class="ev-card" style="pointer-events:none">
+        <div class="ev-card__img-wrap" style="background:var(--surface-2);display:flex;align-items:center;justify-content:center">
+          <div class="spinner"></div>
         </div>
-        <div class="host-cta-block__stat">
-          <span class="num">5 min</span>
-          <span class="lbl">To go live</span>
-        </div>
-        <div class="host-cta-block__stat">
-          <span class="num">0%</span>
-          <span class="lbl">Setup fee</span>
+        <div class="ev-card__body">
+          <div style="height:12px;background:var(--surface-2);border-radius:4px;width:60%;margin-bottom:10px"></div>
+          <div style="height:16px;background:var(--surface-2);border-radius:4px;margin-bottom:8px"></div>
+          <div style="height:12px;background:var(--surface-2);border-radius:4px;width:80%"></div>
         </div>
       </div>
-      <div class="host-cta-block__features">
-        <span class="host-cta-block__feat">⚡ Easy Setup</span>
-        <span class="host-cta-block__feat">🔒 Secure Payments</span>
-        <span class="host-cta-block__feat">📷 QR Ticketing & Check-In</span>
-        <span class="host-cta-block__feat">📊 Real-time Analytics</span>
-      </div>
-      <a href="/auth/register/?role=host" class="btn btn--gold" style="padding:14px 32px;font-size:1rem;font-weight:700">
-        Become an Organizer →
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ── Popular Categories ── -->
+  <section class="cats-section">
+    <div class="flex-between" style="margin-bottom:24px">
+      <h2 class="font-display" style="font-size:1.625rem;font-weight:700;letter-spacing:-.02em">Popular Categories</h2>
+      <a href="/events/" class="btn btn--ghost btn--sm">View all →</a>
+    </div>
+    <div class="cats-grid">
+      <a href="/events/?event_type=concerts" class="cat-item">
+        <div class="cat-item__icon">🎵</div>
+        <span>Concerts</span>
+      </a>
+      <a href="/events/?event_type=parties" class="cat-item">
+        <div class="cat-item__icon">🎉</div>
+        <span>Parties</span>
+      </a>
+      <a href="/events/?event_type=festivals" class="cat-item">
+        <div class="cat-item__icon">🎪</div>
+        <span>Festivals</span>
+      </a>
+      <a href="/events/?event_type=conferences" class="cat-item">
+        <div class="cat-item__icon">💼</div>
+        <span>Conferences</span>
+      </a>
+      <a href="/events/?event_type=workshops" class="cat-item">
+        <div class="cat-item__icon">🎓</div>
+        <span>Workshops</span>
+      </a>
+      <a href="/events/?event_type=sports" class="cat-item">
+        <div class="cat-item__icon">⚽</div>
+        <span>Sports</span>
+      </a>
+      <a href="/events/" class="cat-item">
+        <div class="cat-item__icon">✦</div>
+        <span>Other</span>
       </a>
     </div>
-    <div class="host-cta-block__img">🎪</div>
-  </div>
-</section>
+  </section>
 
-<hr class="home-divider">
+  <!-- ── Featured Events ── -->
+  <section style="padding-top:64px">
+    <div class="flex-between" style="margin-bottom:32px">
+      <div>
+        <p style="font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--electric);margin-bottom:6px;display:flex;align-items:center;gap:8px"><span style="display:inline-block;width:20px;height:1.5px;background:var(--electric);border-radius:2px"></span>Curated for You</p>
+        <h2 class="font-display" style="font-size:1.625rem;font-weight:700;letter-spacing:-.02em;font-style:italic">Featured Events</h2>
+        <p class="text-sub" style="margin-top:4px;font-size:.875rem">Handpicked experiences worth every moment.</p>
+      </div>
+      <a href="/events/?is_featured=true" class="btn btn--ghost btn--sm">View all →</a>
+    </div>
+    <div class="grid-3" id="featured-grid">
+      {% for i in "123" %}
+      <div class="ev-card" style="pointer-events:none">
+        <div class="ev-card__img-wrap" style="background:var(--surface-2)"></div>
+        <div class="ev-card__body">
+          <div style="height:12px;background:var(--surface-2);border-radius:4px;width:50%;margin-bottom:10px"></div>
+          <div style="height:18px;background:var(--surface-2);border-radius:4px;margin-bottom:8px"></div>
+          <div style="height:12px;background:var(--surface-2);border-radius:4px;width:70%"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
 
-<!-- ══ WHY NEXIVO ══════════════════════════════════════════════════════ -->
-<section class="home-section">
-  <div class="section-head">
-    <div>
-      <div class="section-eyebrow">Why Choose Nexivo?</div>
-      <h2 class="section-title">Built for Nigeria.</h2>
-    </div>
-  </div>
-  <div class="why-grid">
-    <div class="why-card">
-      <div class="why-card__icon">⚡</div>
-      <div class="why-card__title">Fast & Easy Booking</div>
-      <p class="why-card__text">Get your tickets in minutes. Simple checkout, instant confirmation.</p>
-    </div>
-    <div class="why-card">
-      <div class="why-card__icon">🔒</div>
-      <div class="why-card__title">Secure Payments</div>
-      <p class="why-card__text">Paystack, Flutterwave & Stripe. Your money is always safe.</p>
-    </div>
-    <div class="why-card">
-      <div class="why-card__icon">📷</div>
-      <div class="why-card__title">QR Ticketing</div>
-      <p class="why-card__text">Scan and check in at the door. No printed tickets needed.</p>
-    </div>
-    <div class="why-card">
-      <div class="why-card__icon">✅</div>
-      <div class="why-card__title">Trusted by Organizers</div>
-      <p class="why-card__text">From small events to big festivals — hosts trust Nexivo.</p>
-    </div>
-  </div>
-</section>
+  <!-- ── Planning an Event CTA ── -->
+  <section style="padding:64px 0">
+    <div class="host-cta">
+      <div class="host-cta__bg"></div>
+      <div class="host-cta__img"></div>
 
+      <div style="position:relative;z-index:1;max-width:620px">
+        <p style="font-size:.7rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:18px;display:inline-flex;align-items:center;gap:8px">
+          <span style="display:block;width:24px;height:1px;background:var(--gold)"></span>
+          For Event Organizers
+        </p>
+        <h2 class="font-display" style="font-size:2.25rem;font-weight:700;line-height:1.15;margin-bottom:16px;letter-spacing:-.02em">
+          Planning an Event?
+        </h2>
+        <p class="text-sub" style="font-size:.9375rem;line-height:1.8;margin-bottom:32px;max-width:520px">
+          Sell your tickets, manage your attendees, and grow your event with Nexivo. Set up in 5 minutes. Keep <strong style="color:var(--gold)">92%</strong> of every sale.
+        </p>
+
+        <div style="display:flex;gap:40px;flex-wrap:wrap;margin-bottom:36px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(212,175,70,.1);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <div>
+              <div style="font-size:.875rem;font-weight:600;color:var(--text)">Easy Setup</div>
+              <div style="font-size:.75rem;color:var(--text-mute)">In 5 Minutes</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(212,175,70,.1);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            </div>
+            <div>
+              <div style="font-size:.875rem;font-weight:600;color:var(--text)">Secure Payments</div>
+              <div style="font-size:.75rem;color:var(--text-mute)">Paystack, Flutterwave, Stripe</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:36px;height:36px;border-radius:8px;background:rgba(212,175,70,.1);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+            </div>
+            <div>
+              <div style="font-size:.875rem;font-weight:600;color:var(--text)">QR Ticketing</div>
+              <div style="font-size:.75rem;color:var(--text-mute)">& Check-In</div>
+            </div>
+          </div>
+        </div>
+
+        <a href="/auth/register/?role=host" class="btn btn--gold btn--lg">Become an Organizer →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Why Choose Nexivo ── -->
+  <section style="padding-bottom:72px">
+    <h2 class="font-display" style="font-size:1.375rem;font-weight:700;letter-spacing:-.02em;margin-bottom:24px;text-align:center;color:var(--text-sub)">Why Choose Nexivo?</h2>
+    <div class="why-grid">
+      <div class="why-item">
+        <div class="why-item__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </div>
+        <div>
+          <div class="why-item__title">Fast &amp; Easy Booking</div>
+          <div class="why-item__sub">Get your tickets in minutes. Simple, intuitive, and fast.</div>
+        </div>
+      </div>
+      <div class="why-item">
+        <div class="why-item__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        </div>
+        <div>
+          <div class="why-item__title">Secure Payments</div>
+          <div class="why-item__sub">Paystack, Flutterwave, Stripe — your money is always safe.</div>
+        </div>
+      </div>
+      <div class="why-item">
+        <div class="why-item__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+        </div>
+        <div>
+          <div class="why-item__title">QR Ticketing</div>
+          <div class="why-item__sub">Scan and check in at the door. No paper, no hassle.</div>
+        </div>
+      </div>
+      <div class="why-item">
+        <div class="why-item__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div>
+          <div class="why-item__title">Trusted by Organizers</div>
+          <div class="why-item__sub">From small events to big festivals. Nigeria's organizers choose Nexivo.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="/static/js/events.js"></script>
 <script>
-/* ── Helpers ── */
-function esc(s) {
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function fmtDate(iso) {
-  if (!iso) return { short: '—', full: '—', day: '', mon: '' };
-  const d = new Date(iso);
-  return {
-    short: d.toLocaleDateString('en-NG', { day:'numeric', month:'short' }),
-    full:  d.toLocaleDateString('en-NG', { weekday:'short', day:'numeric', month:'short', year:'numeric' }),
-    day:   d.getDate(),
-    mon:   d.toLocaleDateString('en', { month:'short' }).toUpperCase(),
-    time:  d.toLocaleTimeString('en-NG', { hour:'2-digit', minute:'2-digit' }),
-  };
-}
-function fmtPrice(e) {
-  const tt = (e.ticket_types || []);
-  // If no ticket_types data came back, don't assume free — show nothing misleading
-  if (!tt.length) return { label: null, free: false };
-  const freeTiers = tt.filter(t => t.is_free || parseFloat(t.price || 0) === 0);
-  const paidTiers = tt.filter(t => !t.is_free && parseFloat(t.price || 0) > 0);
-  if (!paidTiers.length && freeTiers.length) return { label: 'Free', free: true };
-  if (!paidTiers.length) return { label: null, free: false };
-  const min = Math.min(...paidTiers.map(t => parseFloat(t.price)));
-  const hasFree = freeTiers.length > 0;
-  return { label: (hasFree ? 'Free – ₦' : 'From ₦') + min.toLocaleString('en-NG'), free: false };
-}
-function categoryIcon(name) {
-  const n = (name || '').toLowerCase();
-  if (n.includes('music') || n.includes('concert')) return '🎵';
-  if (n.includes('party') || n.includes('partie')) return '🎉';
-  if (n.includes('festival')) return '🎪';
-  if (n.includes('conference')) return '💼';
-  if (n.includes('workshop')) return '🎓';
-  if (n.includes('sport')) return '⚽';
-  if (n.includes('comedy')) return '🎤';
-  if (n.includes('art')) return '🎨';
-  if (n.includes('food')) return '🍽️';
-  if (n.includes('tech')) return '💻';
-  if (n.includes('fashion')) return '👗';
-  if (n.includes('wedding')) return '💍';
-  if (n.includes('church') || n.includes('relig')) return '⛪';
-  if (n.includes('health') || n.includes('fitness')) return '💪';
-  return '✦';
-}
-
-/* ── Render event card ── */
-function renderCard(e, badge) {
-  const dt = fmtDate(e.start_datetime || e.date);
-  const price = fmtPrice(e);
-  const cat = e.category_name || e.event_type || '';
-  const imgSrc = e.cover_image || e.banner_image || e.image || '';
-  const imgHtml = imgSrc
-    ? `<img src="${esc(imgSrc)}" alt="${esc(e.title)}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=ev-card__placeholder>${categoryIcon(cat)}</div>'">`
-    : `<div class="ev-card__placeholder">${categoryIcon(cat)}</div>`;
-
-  const badgeHtml = badge
-    ? `<div class="ev-card__badges"><span class="ev-card__badge ev-card__badge--${badge.cls}">${badge.text}</span></div>`
-    : (e.is_featured ? `<div class="ev-card__badges"><span class="ev-card__badge ev-card__badge--featured">Featured</span></div>` : '');
-
-  return `<a href="/events/${esc(e.slug)}/" class="ev-card reveal">
-    <div class="ev-card__img-wrap">
-      ${imgHtml}
-      ${badgeHtml}
-    </div>
-    <div class="ev-card__body">
-      ${cat ? `<div class="ev-card__cat">${categoryIcon(cat)} ${esc(cat)}</div>` : ''}
-      <div class="ev-card__title">${esc(e.title)}</div>
-      <div class="ev-card__meta">
-        <span>📅 ${dt.full}</span>
-        ${e.city ? `<span>📍 ${esc(e.city)}</span>` : (e.venue_name ? `<span>📍 ${esc(e.venue_name)}</span>` : '')}
-      </div>
-      <div class="ev-card__foot">
-        ${e.status === 'upcoming'
-          ? `<span class="ev-card__price" style="color:#60A5FA;font-size:.75rem">Tickets Opening Soon</span>`
-          : (price.label ? `<span class="ev-card__price${price.free ? ' ev-card__price--free' : ''}">${price.label}</span>` : '<span></span>')}
-        <span class="ev-card__cta">${e.status === 'upcoming' ? 'View Event' : 'Get Tickets'}</span>
-      </div>
-    </div>
-  </a>`;
-}
-
-/* ── Load everything ── */
 document.addEventListener('DOMContentLoaded', async () => {
 
-  // Hero background animation
-  const heroBg = document.getElementById('hero-bg');
-  if (heroBg) setTimeout(() => { heroBg.style.transform = 'scale(1)'; }, 100);
-
-  // Load published, upcoming events only — no past, no cancelled
-  let allEvents = [];
-  try {
-    const now = new Date();
-    const d = await Api.get('/events/?ordering=-tickets_sold_count,-created_at&page_size=40');
-    allEvents = (d.results || d || []).filter(e => {
-      // Must be published
-      if (e.status && e.status !== 'published') return false;
-      // Must not have ended — if end_datetime exists, must be in the future
-      if (e.end_datetime && new Date(e.end_datetime) < now) return false;
-      // If no end_datetime, check start_datetime isn't too far in the past (>30 days old)
-      if (!e.end_datetime && e.start_datetime && new Date(e.start_datetime) < new Date(now - 30*24*60*60*1000)) return false;
-      return true;
-    });
-  } catch(_) {}
-
-  // Trending grid
-  const tGrid = document.getElementById('trending-grid');
-  if (tGrid) {
-    tGrid.innerHTML = allEvents.length
-      ? allEvents.slice(0, 8).map((e, i) => renderCard(e, i < 2 ? {cls:'trending', text:'🔥 Trending'} : null)).join('')
-      : '<p style="grid-column:1/-1;text-align:center;padding:40px;color:rgba(247,245,240,.4)">No events right now — check back soon.</p>';
+  function escapeHtml(s) {
+    if (!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  // Hero live card — show latest upcoming event
-  const liveEvent = allEvents.find(e => new Date(e.start_datetime) > new Date()) || allEvents[0];
-  if (liveEvent) {
-    const dt = fmtDate(liveEvent.start_datetime);
-    const price = fmtPrice(liveEvent);
-    const imgEl = document.getElementById('hero-live-img');
-    if (liveEvent.cover_image || liveEvent.banner_image) {
-      imgEl.innerHTML = '';
-      imgEl.style.cssText = `background:url('${liveEvent.cover_image || liveEvent.banner_image}') center/cover;height:220px`;
-    }
-    document.getElementById('hero-live-date').innerHTML = `
-      <div class="hero__live-date-box">
-        <span class="day">${dt.day}</span>
-        <span class="mon">${dt.mon}</span>
+  function fmtDate(dtStr) {
+    const d = new Date(dtStr);
+    return {
+      day:   d.toLocaleDateString('en-NG', { day: 'numeric' }),
+      month: d.toLocaleDateString('en-NG', { month: 'short' }),
+      year:  d.toLocaleDateString('en-NG', { year: 'numeric' }),
+      full:  d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }),
+      time:  d.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }),
+    };
+  }
+
+  function renderCard(e, wide) {
+    const isFree = e.min_price == null || parseFloat(e.min_price) === 0;
+    const price  = isFree ? 'Free' : `From ₦${Number(e.min_price).toLocaleString()}`;
+    const dt     = fmtDate(e.start_datetime);
+    const img    = e.banner_image || '';
+    const cat    = e.category_name || e.event_type || '';
+
+    let statusBadge = '';
+    if (e.is_featured) statusBadge = '<span class="ev-card__status ev-card__status--featured">Featured</span>';
+    else if (isFree)   statusBadge = '<span class="ev-card__status ev-card__status--free">Free</span>';
+
+    return `
+    <a href="/events/${escapeHtml(e.slug)}/" class="ev-card${wide ? ' ev-card--row' : ''}">
+      <div class="ev-card__img-wrap">
+        ${img
+          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(e.title)}" loading="lazy">`
+          : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#1a1408 0%,#1c1c1c 100%);display:flex;align-items:center;justify-content:center"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(212,175,70,.3)" stroke-width="1"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`
+        }
+        <div class="ev-card__img-overlay"></div>
+        <div class="ev-card__date-badge">
+          <span class="day">${escapeHtml(dt.day)}</span>
+          <span class="month">${escapeHtml(dt.month)}</span>
+        </div>
+        ${statusBadge}
+        <span class="ev-card__cta">Get Tickets</span>
       </div>
-      <span style="font-size:.8rem;color:rgba(247,245,240,.5)">${dt.time}</span>`;
-    document.getElementById('hero-live-title').textContent = liveEvent.title;
-    document.getElementById('hero-live-venue').textContent = (liveEvent.venue_name || '') + (liveEvent.city ? ' · ' + liveEvent.city : '');
-    document.getElementById('hero-live-price').textContent = price.label;
-    const btn = document.getElementById('hero-live-btn');
-    if (btn) btn.href = `/events/${liveEvent.slug}/`;
+      <div class="ev-card__body">
+        <div class="ev-card__cat">${escapeHtml(cat)}</div>
+        <div class="ev-card__title">${escapeHtml(e.title)}</div>
+        <div class="ev-card__meta">
+          <span style="display:flex;align-items:center;gap:4px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            ${escapeHtml(dt.full)}
+          </span>
+          ${e.city ? `<span style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>${escapeHtml(e.city)}</span>` : ''}
+        </div>
+      </div>
+      <div class="ev-card__foot">
+        <span class="ev-card__price${isFree ? ' ev-card__price--free' : ''}">${price}</span>
+        <span class="ev-card__btn">Book →</span>
+      </div>
+    </a>`;
   }
 
-  // Load upcoming events (UPCOMING status — announced but tickets not open yet)
+  /* Trending */
   try {
-    const upData = await Api.get('/events/upcoming/?ordering=start_datetime&page_size=6');
-    const upEvents = (upData.results || upData || []);
-    const upGrid = document.getElementById('upcoming-grid');
-    const upSection = document.getElementById('upcoming-section');
-    const upDivider = document.getElementById('upcoming-divider');
-    if (upGrid && upEvents.length) {
-      upGrid.innerHTML = upEvents.map(e => renderCard(e, {cls:'upcoming', text:'🕐 Coming Soon'})).join('');
-      if (upSection) upSection.style.display = '';
-      if (upDivider) upDivider.style.display = '';
+    const data = await Api.get('/events/trending/?page_size=4', true);
+    const grid = document.getElementById('trending-grid');
+    if (!data.results || !data.results.length) {
+      grid.innerHTML = '<p class="text-muted" style="padding:32px 0;grid-column:1/-1">No trending events right now.</p>';
+    } else {
+      grid.innerHTML = data.results.map(e => renderCard(e, false)).join('');
     }
-  } catch(_) {}
+  } catch(_) {
+    document.getElementById('trending-grid').innerHTML = '<p class="text-muted" style="padding:32px 0;grid-column:1/-1">Unable to load events.</p>';
+  }
 
-  // Load categories from API
+  /* Featured */
   try {
-    const cats = await Api.get('/events/categories/');
-    const catList = (cats.results || cats || []).filter(c => c.is_active !== false);
-    if (catList.length) {
-      const iconMap = (name, icon) => icon || categoryIcon(name);
-      const catsRow = document.getElementById('cats-row');
-      if (catsRow) {
-        catsRow.innerHTML = catList.map(c => `
-          <a href="/events/?category=${esc(c.slug)}" class="cat-tile">
-            <div class="cat-tile__icon">${iconMap(c.name, c.icon)}</div>
-            <span class="cat-tile__name">${esc(c.name)}</span>
-          </a>`).join('') +
-          `<a href="/events/" class="cat-tile"><div class="cat-tile__icon">✦</div><span class="cat-tile__name">More</span></a>`;
-      }
-      // Also update hero chips
-      const heroCats = document.getElementById('hero-cats');
-      if (heroCats && catList.length >= 3) {
-        heroCats.innerHTML = catList.slice(0, 5).map(c =>
-          `<a href="/events/?category=${esc(c.slug)}" class="hero__cat">${iconMap(c.name, c.icon)} ${esc(c.name)}</a>`
-        ).join('') + `<a href="/events/" class="hero__cat">··· More</a>`;
-      }
+    const data = await Api.get('/events/featured/?page_size=3', true);
+    const grid = document.getElementById('featured-grid');
+    if (!data.results || !data.results.length) {
+      grid.innerHTML = '<p class="text-muted" style="padding:32px 0;grid-column:1/-1">No featured events right now. Check back soon.</p>';
+    } else {
+      grid.innerHTML = data.results.map(e => renderCard(e, false)).join('');
     }
-  } catch(_) {}
+  } catch(_) {
+    document.getElementById('featured-grid').innerHTML = '<p class="text-muted" style="padding:32px 0;grid-column:1/-1">Unable to load featured events.</p>';
+  }
+
+  /* After cards load, wire up scroll-reveal */
+  requestAnimationFrame(wireScrollReveal);
 });
 
-function heroSearch(e) {
-  e.preventDefault();
-  const q = document.getElementById('hero-q').value.trim();
-  if (q) window.location.href = '/events/?search=' + encodeURIComponent(q);
-  else window.location.href = '/events/';
+// ── Scroll-reveal ──────────────────────────────────────────────────
+function wireScrollReveal() {
+  if (!window.IntersectionObserver) return;
+
+  const items = document.querySelectorAll(
+    '.ev-card, .cat-item, .why-item, .host-cta, .stat-card-v2'
+  );
+  items.forEach((el, i) => {
+    el.classList.add('reveal');
+    el.style.transitionDelay = ((i % 5) * 0.08) + 's';
+  });
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 }
-window.heroSearch = heroSearch;
+
+// ── Hero parallax on scroll ──────────────────────────────────────
+window.addEventListener('scroll', () => {
+  const bg = document.getElementById('hero-bg-img');
+  if (!bg) return;
+  const scrolled = window.scrollY;
+  bg.style.transform = `scale(1.04) translateY(${scrolled * 0.18}px)`;
+}, { passive: true });
+
+// ── Hero background: set if image exists ─────────────────────────
+(function() {
+  const bgEl = document.getElementById('hero-bg-img');
+  if (!bgEl) return;
+  const img = new Image();
+  img.onload = () => {
+    bgEl.style.backgroundImage = `url('${img.src}')`;
+    bgEl.style.display = 'block';
+  };
+  img.src = '/static/img/hero-bg.jpg';
+})();
 </script>
 {% endblock %}
