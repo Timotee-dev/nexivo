@@ -1,1 +1,0 @@
-# affiliates/__init__.py
