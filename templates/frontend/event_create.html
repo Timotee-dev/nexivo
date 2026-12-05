@@ -473,8 +473,38 @@ async function submitEvent() {
       });
     }
 
-    Toast.success('Event published! It is now live on Nexivo.');
-    setTimeout(() => window.location.href = '/dashboard/host/', 1500);
+    // Step 3: publish it.
+    // Creating an event and putting it live is ONE action for the host.
+    // This used to leave the event as a draft and rely on a second click
+    // on the dashboard, which hosts never found — their events sat
+    // invisible and never sold a ticket. It runs after the ticket tiers
+    // exist so the paid-event bank-account check still applies.
+    let published = false;
+    let publishMsg = '';
+    try {
+      const pubRes = await fetch(`/api/v1/events/${event.slug}/publish/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+      });
+      published = pubRes.ok;
+      if (!pubRes.ok) {
+        const pubErr = await pubRes.json().catch(() => ({}));
+        publishMsg = pubErr?.detail || '';
+      }
+    } catch (e) {
+      publishMsg = '';
+    }
+
+    if (published) {
+      Toast.success('Event published! It is now live on Nexivo.');
+      setTimeout(() => window.location.href = '/dashboard/host/', 1500);
+    } else {
+      Toast.error(publishMsg || 'Event saved as a draft. Publish it from your dashboard.');
+      setTimeout(() => window.location.href = '/dashboard/host/', 3500);
+    }
   } catch (err) {
     const msg = err?.detail
       || (err?.start_datetime?.[0])
