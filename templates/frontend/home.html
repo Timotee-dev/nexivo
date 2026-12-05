@@ -508,18 +508,6 @@
 
 <div class="container">
 
-  <!-- ── Upcoming (announced, tickets not on sale yet) ── -->
-  <section id="upcoming-section" style="padding-top:64px;display:none">
-    <div class="flex-between" style="margin-bottom:32px">
-      <div>
-        <p style="font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;display:flex;align-items:center;gap:8px"><span style="display:inline-block;width:20px;height:1.5px;background:var(--gold);border-radius:2px"></span>Coming Soon</p>
-        <h2 class="font-display" style="font-size:1.625rem;font-weight:700;letter-spacing:-.02em">Upcoming Events</h2>
-        <p class="text-sub" style="margin-top:4px;font-size:.875rem">Announced and on the way — tickets not on sale yet.</p>
-      </div>
-      <a href="/events/upcoming/" class="btn btn--ghost btn--sm">View all →</a>
-    </div>
-    <div class="grid-4" id="upcoming-grid"></div>
-  </section>
 
   <!-- ── Trending Events ── -->
   <section style="padding-top:64px">
@@ -607,6 +595,19 @@
       </div>
       {% endfor %}
     </div>
+  </section>
+
+  <!-- ── Upcoming (announced, tickets not on sale yet) ── -->
+  <section id="upcoming-section" style="padding-top:64px;display:none">
+    <div class="flex-between" style="margin-bottom:32px">
+      <div>
+        <p style="font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;display:flex;align-items:center;gap:8px"><span style="display:inline-block;width:20px;height:1.5px;background:var(--gold);border-radius:2px"></span>Coming Soon</p>
+        <h2 class="font-display" style="font-size:1.625rem;font-weight:700;letter-spacing:-.02em">Upcoming Events</h2>
+        <p class="text-sub" style="margin-top:4px;font-size:.875rem">Announced and on the way — tickets not on sale yet.</p>
+      </div>
+      <a href="/events/upcoming/" class="btn btn--ghost btn--sm">View all →</a>
+    </div>
+    <div class="grid-4" id="upcoming-grid"></div>
   </section>
 
   <!-- ── Planning an Event CTA ── -->
