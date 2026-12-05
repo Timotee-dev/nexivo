@@ -154,17 +154,43 @@
       <textarea class="form-textarea" id="f-terms" placeholder="Any age restrictions, dress code, prohibited items…"></textarea>
     </div>
 
-    <div id="submit-error" style="display:none;background:#fdeaea;color:var(--error);padding:14px 16px;border-radius:var(--radius);margin-top:8px;font-size:.9rem"></div>
+    <!-- How this event goes out. One choice, made here, done. -->
+    <div style="margin-top:28px">
+      <label class="form-label" style="display:block;margin-bottom:10px">How do you want to launch it?</label>
+      <div id="launch-choice" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:12px">
+
+        <button type="button" class="launch-opt" data-mode="publish" onclick="setLaunchMode('publish')"
+                style="text-align:left;cursor:pointer;background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;display:flex;gap:12px;align-items:flex-start">
+          <span class="launch-dot" style="flex-shrink:0;width:18px;height:18px;border-radius:50%;border:2px solid var(--border);margin-top:2px;display:flex;align-items:center;justify-content:center">
+            <span class="launch-dot__fill" style="width:8px;height:8px;border-radius:50%;background:transparent"></span>
+          </span>
+          <span>
+            <span style="display:block;font-weight:700;font-size:.9375rem;margin-bottom:3px">Publish now</span>
+            <span style="display:block;font-size:.8125rem;color:var(--muted);line-height:1.5">Goes live straight away. Tickets on sale, visible on the home page.</span>
+          </span>
+        </button>
+
+        <button type="button" class="launch-opt" data-mode="announce" onclick="setLaunchMode('announce')"
+                style="text-align:left;cursor:pointer;background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;display:flex;gap:12px;align-items:flex-start">
+          <span class="launch-dot" style="flex-shrink:0;width:18px;height:18px;border-radius:50%;border:2px solid var(--border);margin-top:2px;display:flex;align-items:center;justify-content:center">
+            <span class="launch-dot__fill" style="width:8px;height:8px;border-radius:50%;background:transparent"></span>
+          </span>
+          <span>
+            <span style="display:block;font-weight:700;font-size:.9375rem;margin-bottom:3px">Save as upcoming</span>
+            <span style="display:block;font-size:.8125rem;color:var(--muted);line-height:1.5">Announced in the Upcoming section. Nothing on sale yet — publish when you're ready.</span>
+          </span>
+        </button>
+
+      </div>
+    </div>
+
+    <div id="submit-error" style="display:none;background:#fdeaea;color:var(--error);padding:14px 16px;border-radius:var(--radius);margin-top:16px;font-size:.9rem"></div>
   </div>
 
   <!-- Navigation buttons -->
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:32px;padding-top:24px;border-top:1px solid var(--border)">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:32px;padding-top:24px;border-top:1px solid var(--border)">
     <button class="btn btn--outline" id="prev-btn" onclick="goStep(-1)" disabled>← Previous</button>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end">
-      <button class="btn btn--outline" id="announce-btn" style="display:none" onclick="submitEvent('announce')"
-              title="Announce it in the Upcoming section — people can see it, but tickets are not on sale yet">📣 Save as Upcoming</button>
-      <button class="btn btn--gold" id="next-btn" onclick="goStep(1)">Next →</button>
-    </div>
+    <button class="btn btn--gold" id="next-btn" onclick="goStep(1)">Next →</button>
   </div>
 </div>
 
@@ -173,6 +199,29 @@
 // ── State ─────────────────────────────────────────────────────────
 let currentStep = 1;
 const totalSteps = 4;
+
+// How the host wants to launch: live now, or announced only.
+let launchMode = 'publish';
+function launchLabel() {
+  return launchMode === 'announce' ? '📣 Save as Upcoming' : '🚀 Publish Event';
+}
+function setLaunchMode(mode) {
+  launchMode = mode;
+  document.querySelectorAll('.launch-opt').forEach(opt => {
+    const on = opt.dataset.mode === mode;
+    opt.style.borderColor = on ? 'var(--gold)' : 'var(--border)';
+    opt.style.background  = on ? 'rgba(212,175,70,.08)' : 'var(--surface-2)';
+    const dot = opt.querySelector('.launch-dot');
+    dot.style.borderColor = on ? 'var(--gold)' : 'var(--border)';
+    opt.querySelector('.launch-dot__fill').style.background = on ? 'var(--gold)' : 'transparent';
+  });
+  const btn = document.getElementById('next-btn');
+  if (currentStep === totalSteps) {
+    btn.textContent = launchLabel();
+    btn.onclick = () => submitEvent(launchMode);
+  }
+}
+document.addEventListener('DOMContentLoaded', () => setLaunchMode('publish'));
 let tickets = [];
 let bannerFile = null;
 
@@ -298,11 +347,10 @@ function goStep(direction) {
   currentStep = next;
   document.getElementById('prev-btn').disabled = currentStep === 1;
   const onLastStep = currentStep === totalSteps;
-  document.getElementById('next-btn').textContent = onLastStep ? '🚀 Publish Event' : 'Next →';
   document.getElementById('next-btn').onclick =
-    onLastStep ? () => submitEvent('publish') : () => goStep(1);
-  // The host chooses on the last step: go live now, or just announce it.
-  document.getElementById('announce-btn').style.display = onLastStep ? '' : 'none';
+    onLastStep ? () => submitEvent(launchMode) : () => goStep(1);
+  document.getElementById('next-btn').textContent =
+    onLastStep ? launchLabel() : 'Next →';
 
   if (currentStep === totalSteps) buildReview();
   window.scrollTo(0, 0);
@@ -381,11 +429,9 @@ function buildReview() {
 async function submitEvent(mode) {
   const goLive = mode !== 'announce';
   const btn = document.getElementById('next-btn');
-  const annBtn = document.getElementById('announce-btn');
   const errEl = document.getElementById('submit-error');
   btn.disabled = true;
-  annBtn.disabled = true;
-  (goLive ? btn : annBtn).textContent = goLive ? 'Publishing…' : 'Saving…';
+  btn.textContent = goLive ? 'Publishing…' : 'Saving…';
   errEl.style.display = 'none';
 
   const type = document.getElementById('f-type').value;
@@ -529,9 +575,7 @@ async function submitEvent(mode) {
     errEl.textContent = msg;
     errEl.style.display = '';
     btn.disabled = false;
-    btn.textContent = '🚀 Publish Event';
-    annBtn.disabled = false;
-    annBtn.textContent = '📣 Save as Upcoming';
+    btn.textContent = launchLabel();
   }
 }
 </script>
