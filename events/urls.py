@@ -2,6 +2,7 @@ from django.urls import path
 
 from events.views import (
     CategoryDetailView,
+    EventAnnounceView,
     CategoryListCreateView,
     EventDetailView,
     EventGalleryView,
@@ -36,6 +37,7 @@ urlpatterns = [
     path("", EventListView.as_view(), name="event_list"),
     path("<slug:slug>/", EventDetailView.as_view(), name="event_detail"),
     path("<slug:slug>/publish/", EventPublishView.as_view(), name="event_publish"),
+    path("<slug:slug>/announce/", EventAnnounceView.as_view(), name="event_announce"),
     path("<slug:slug>/go-live/", EventGoLiveView.as_view(), name="event_go_live"),
     path("<slug:slug>/moderate/", EventModerationView.as_view(), name="event_moderate"),
     path("<slug:slug>/favorite/", ToggleFavoriteView.as_view(), name="event_favorite"),

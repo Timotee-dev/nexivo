@@ -223,6 +223,18 @@ class Event(models.Model):
             self.published_at = timezone.now()
         self.save(update_fields=["status", "published_at"])
 
+    def announce(self):
+        """
+        Announce the event without opening ticket sales.
+
+        It appears in the Upcoming section so people can see it is coming,
+        but nothing can be bought yet. The host chooses this at creation
+        instead of publishing, and publishes later when they are ready.
+        No bank account is needed, because no money changes hands.
+        """
+        self.status = self.Status.UPCOMING
+        self.save(update_fields=["status"])
+
     def go_live(self):
         """
         Alias for publish(), kept because EventGoLiveView still calls it and

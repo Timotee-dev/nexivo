@@ -396,6 +396,36 @@ class EventGoLiveView(EventPublishView):
     """
 
 
+class EventAnnounceView(APIView):
+    """
+    POST /api/v1/events/<slug>/announce/
+    Announce an event without opening ticket sales: Draft → Upcoming.
+
+    It shows in the Upcoming section of the site, but nothing is on sale,
+    so this needs no bank account. The host publishes it later, from the
+    dashboard, when they are ready to sell.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, slug):
+        event = generics.get_object_or_404(Event, slug=slug)
+        if event.host != request.user and not request.user.is_super_admin:
+            raise PermissionDenied("You do not own this event.")
+
+        if event.status == Event.Status.UPCOMING:
+            # Already announced — a second click is harmless.
+            return Response(EventDetailSerializer(event, context={"request": request}).data)
+
+        if event.status not in (Event.Status.DRAFT, Event.Status.PENDING_REVIEW):
+            return Response(
+                {"detail": f"Cannot announce an event with status '{event.status}'."}, status=400
+            )
+
+        event.announce()  # → UPCOMING, nothing on sale
+        return Response(EventDetailSerializer(event, context={"request": request}).data)
+
+
 class EventModerationView(generics.UpdateAPIView):
     """PATCH /api/v1/events/<slug>/moderate/ — super-admin-only suspend/feature toggle."""
 

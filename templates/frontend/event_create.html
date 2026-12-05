@@ -160,7 +160,11 @@
   <!-- Navigation buttons -->
   <div style="display:flex;align-items:center;justify-content:space-between;margin-top:32px;padding-top:24px;border-top:1px solid var(--border)">
     <button class="btn btn--outline" id="prev-btn" onclick="goStep(-1)" disabled>← Previous</button>
-    <button class="btn btn--gold" id="next-btn" onclick="goStep(1)">Next →</button>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end">
+      <button class="btn btn--outline" id="announce-btn" style="display:none" onclick="submitEvent('announce')"
+              title="Announce it in the Upcoming section — people can see it, but tickets are not on sale yet">📣 Save as Upcoming</button>
+      <button class="btn btn--gold" id="next-btn" onclick="goStep(1)">Next →</button>
+    </div>
   </div>
 </div>
 
@@ -293,10 +297,12 @@ function goStep(direction) {
 
   currentStep = next;
   document.getElementById('prev-btn').disabled = currentStep === 1;
-  document.getElementById('next-btn').textContent =
-    currentStep === totalSteps ? '🚀 Publish Event' : 'Next →';
+  const onLastStep = currentStep === totalSteps;
+  document.getElementById('next-btn').textContent = onLastStep ? '🚀 Publish Event' : 'Next →';
   document.getElementById('next-btn').onclick =
-    currentStep === totalSteps ? submitEvent : () => goStep(1);
+    onLastStep ? () => submitEvent('publish') : () => goStep(1);
+  // The host chooses on the last step: go live now, or just announce it.
+  document.getElementById('announce-btn').style.display = onLastStep ? '' : 'none';
 
   if (currentStep === totalSteps) buildReview();
   window.scrollTo(0, 0);
@@ -372,11 +378,14 @@ function buildReview() {
 }
 
 // ── Submit ────────────────────────────────────────────────────────
-async function submitEvent() {
+async function submitEvent(mode) {
+  const goLive = mode !== 'announce';
   const btn = document.getElementById('next-btn');
+  const annBtn = document.getElementById('announce-btn');
   const errEl = document.getElementById('submit-error');
   btn.disabled = true;
-  btn.textContent = 'Publishing…';
+  annBtn.disabled = true;
+  (goLive ? btn : annBtn).textContent = goLive ? 'Publishing…' : 'Saving…';
   errEl.style.display = 'none';
 
   const type = document.getElementById('f-type').value;
@@ -473,36 +482,40 @@ async function submitEvent() {
       });
     }
 
-    // Step 3: publish it.
-    // Creating an event and putting it live is ONE action for the host.
-    // This used to leave the event as a draft and rely on a second click
-    // on the dashboard, which hosts never found — their events sat
-    // invisible and never sold a ticket. It runs after the ticket tiers
-    // exist so the paid-event bank-account check still applies.
-    let published = false;
-    let publishMsg = '';
+    // Step 3: put it live, or announce it — whichever the host chose.
+    // Creating an event and making it visible is ONE action. This used to
+    // leave the event as a draft and rely on a second click on the
+    // dashboard, which hosts never found: their events sat invisible and
+    // never sold a ticket. Publishing runs after the ticket tiers exist,
+    // so the paid-event bank-account check still applies. Announcing
+    // needs no bank account, because nothing is on sale.
+    let ok = false;
+    let failMsg = '';
     try {
-      const pubRes = await fetch(`/api/v1/events/${event.slug}/publish/`, {
+      const res2 = await fetch(`/api/v1/events/${event.slug}/${goLive ? 'publish' : 'announce'}/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
       });
-      published = pubRes.ok;
-      if (!pubRes.ok) {
-        const pubErr = await pubRes.json().catch(() => ({}));
-        publishMsg = pubErr?.detail || '';
+      ok = res2.ok;
+      if (!res2.ok) {
+        const err2 = await res2.json().catch(() => ({}));
+        failMsg = err2?.detail || '';
       }
     } catch (e) {
-      publishMsg = '';
+      failMsg = '';
     }
 
-    if (published) {
+    if (ok && goLive) {
       Toast.success('Event published! It is now live on Nexivo.');
       setTimeout(() => window.location.href = '/dashboard/host/', 1500);
+    } else if (ok) {
+      Toast.success('Saved as upcoming. It is in the Upcoming section — publish it when you are ready to sell.');
+      setTimeout(() => window.location.href = '/dashboard/host/', 2500);
     } else {
-      Toast.error(publishMsg || 'Event saved as a draft. Publish it from your dashboard.');
+      Toast.error(failMsg || 'Event saved as a draft. Publish it from your dashboard.');
       setTimeout(() => window.location.href = '/dashboard/host/', 3500);
     }
   } catch (err) {
@@ -517,6 +530,8 @@ async function submitEvent() {
     errEl.style.display = '';
     btn.disabled = false;
     btn.textContent = '🚀 Publish Event';
+    annBtn.disabled = false;
+    annBtn.textContent = '📣 Save as Upcoming';
   }
 }
 </script>
