@@ -17,17 +17,28 @@
   <meta name="apple-mobile-web-app-title" content="Nexivo">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <script>
+    /* Apply the saved theme before first paint, so a light-mode
+       visitor never sees the dark page flash first. */
+    (function () {
+      try {
+        var t = localStorage.getItem("nexivo_theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/static/css/nexivo.css">
   {% block extra_css %}{% endblock %}
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9944727816762967"
      crossorigin="anonymous"></script>
   <style>
-    /* Mobile drawer — dark/gold cinematic */
+    /* Mobile drawer — follows the theme tokens */
     #mob-drawer {
       display: none;
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: #0d0d0d;
+      background: var(--bg);
       z-index: 99999;
       flex-direction: column;
       overflow-y: auto;
@@ -38,21 +49,21 @@
       align-items: center;
       justify-content: space-between;
       padding: 18px 20px;
-      border-bottom: 1px solid rgba(255,255,255,.08);
+      border-bottom: 1px solid var(--border);
       flex-shrink: 0;
     }
     .mob-logo {
-      color: #F7F5F0;
+      color: var(--text);
       font-family: 'Playfair Display', Georgia, serif;
       font-size: 1.4rem;
       font-weight: 700;
       letter-spacing: -.02em;
     }
-    .mob-logo span { color: #D4AF46; }
+    .mob-logo span { color: var(--gold); }
     .mob-close {
-      color: rgba(255,255,255,.5);
+      color: var(--text-mute);
       font-size: 1.25rem;
-      background: rgba(255,255,255,.06);
+      background: var(--surface-2);
       border: none;
       cursor: pointer;
       line-height: 1;
@@ -60,43 +71,43 @@
       border-radius: 6px;
       transition: background .2s;
     }
-    .mob-close:hover { background: rgba(255,255,255,.12); color: #fff; }
+    .mob-close:hover { background: var(--surface-3); color: var(--text); }
     .mob-section {
       padding: 16px 20px 6px;
       font-size: .65rem;
       font-weight: 700;
       letter-spacing: .15em;
       text-transform: uppercase;
-      color: rgba(255,255,255,.3);
+      color: var(--text-mute);
     }
     .mob-link {
       display: flex;
       align-items: center;
       gap: 14px;
       padding: 15px 20px;
-      color: rgba(247,245,240,.75);
+      color: var(--text-sub);
       font-size: .9375rem;
       font-weight: 500;
       text-decoration: none;
-      border-bottom: 1px solid rgba(255,255,255,.05);
+      border-bottom: 1px solid var(--border);
       transition: background .15s, color .15s;
     }
     .mob-link:hover, .mob-link:active {
-      background: rgba(212,175,70,.07);
-      color: #D4AF46;
+      background: var(--gold-subtle);
+      color: var(--gold);
     }
     .mob-link .mi { font-size: 1.1rem; width: 26px; flex-shrink: 0; }
     .mob-footer {
       padding: 20px;
-      border-top: 1px solid rgba(255,255,255,.08);
+      border-top: 1px solid var(--border);
       margin-top: auto;
       flex-shrink: 0;
     }
     .mob-signout {
       display: block; width: 100%; padding: 13px;
-      background: rgba(255,255,255,.06);
-      color: rgba(247,245,240,.85);
-      border: 1px solid rgba(255,255,255,.12);
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
       border-radius: 8px;
       font-size: .9375rem;
       cursor: pointer;
@@ -104,28 +115,28 @@
       text-align: center;
       transition: background .2s;
     }
-    .mob-signout:hover { background: rgba(255,255,255,.1); }
+    .mob-signout:hover { background: var(--surface-3); }
     .mob-btn-primary {
       display: block; width: 100%; padding: 13px;
-      background: #D4AF46; color: #0a0a0a;
+      background: var(--gold); color: var(--bg);
       border-radius: 8px; font-size: .9375rem;
       font-weight: 700; text-align: center;
       text-decoration: none; margin-bottom: 10px;
     }
     .mob-btn-outline {
       display: block; width: 100%; padding: 13px;
-      background: transparent; color: rgba(247,245,240,.85);
-      border: 1px solid rgba(255,255,255,.18);
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border-hi);
       border-radius: 8px; font-size: .9375rem;
       font-weight: 600; text-align: center;
       text-decoration: none; margin-bottom: 10px;
     }
     .mob-user-info {
-      color: rgba(255,255,255,.4);
+      color: var(--text-mute);
       font-size: .8125rem;
       margin-bottom: 12px;
     }
-    .mob-user-info strong { color: rgba(247,245,240,.85); }
+    .mob-user-info strong { color: var(--text); }
     @media(max-width: 768px) {
       #user-menu-name { display: none !important; }
       #user-menu .btn--ghost { display: none !important; }
@@ -342,7 +353,7 @@ document.addEventListener('click', function(e) {
   r.style.cssText = `
     position:absolute;border-radius:50%;
     width:120px;height:120px;
-    background:rgba(255,255,255,.07);
+    background:rgba(128,128,128,.14);
     transform:scale(0);
     animation:ripple .55s linear;
     pointer-events:none;

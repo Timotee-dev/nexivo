@@ -66,6 +66,56 @@
   color-scheme: dark;
 }
 
+/* ── Light theme ────────────────────────────────────────────────────────
+   The toggle in the nav sets data-theme on <html>. Everything below
+   redefines the tokens above; no component rule needs to change, because
+   the whole stylesheet is built on these variables.                     */
+:root[data-theme="light"] {
+  /* Core palette — warm off-white, to sit with the gold */
+  --bg:          #FAF8F3;
+  --surface:     #FFFFFF;
+  --surface-2:   #F2EFE7;
+  --surface-3:   #E7E3D8;
+
+  /* Gold system — darkened so it stays readable on a pale ground */
+  --gold:        #9E7B1A;
+  --gold-hi:     #C09A28;
+  --gold-dim:    #7D6113;
+  --gold-subtle: rgba(158,123,26,.10);
+
+  /* Text */
+  --text:        #14130F;
+  --text-sub:    #55524A;
+  --text-mute:   #7D7970;
+
+  /* Borders */
+  --border:      rgba(20,19,15,.12);
+  --border-hi:   rgba(20,19,15,.22);
+
+  /* Semantic */
+  --success:     #1F7A52;
+  --error:       #C0392B;
+
+  /* Backwards compat aliases (used by existing templates) */
+  --black:       #14130F;   /* foreground */
+  --white:       #FAF8F3;   /* background */
+  --offblack:    #F2EFE7;
+  --muted:       #7D7970;
+  --text-dim:    #7D7970;
+  --red:         #C0392B;
+  --green:       #1F7A52;
+  --amber:       #9E7B1A;
+  --accent:      #9E7B1A;
+
+  /* Shadows — far softer than the dark ones, or everything looks dirty */
+  --shadow-sm:   0 1px 3px rgba(20,19,15,.07);
+  --shadow-md:   0 4px 16px rgba(20,19,15,.10);
+  --shadow-lg:   0 14px 40px rgba(20,19,15,.14);
+  --glow-gold:   0 0 20px rgba(158,123,26,.16);
+
+  color-scheme: light;
+}
+
 /* ── Reset ──────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; font-size: 16px; }
@@ -2474,6 +2524,24 @@ body.modal-open { overflow: hidden; }
   /* Richer gradient backgrounds */
   --grad-hero:    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(79,110,247,.08) 0%, transparent 60%),
                   radial-gradient(ellipse 60% 40% at 80% 100%, rgba(212,175,70,.06) 0%, transparent 50%);
+}
+
+/* Accent tokens, light theme: the glows and washes have to come right
+   down or they read as smudges on a pale background. */
+:root[data-theme="light"] {
+  --crimson:      #B0332A;
+  --crimson-dim:  rgba(176,51,42,.10);
+  --electric:     #3A55D9;
+  --electric-dim: rgba(58,85,217,.09);
+  --teal:         #0C8F7C;
+  --teal-dim:     rgba(12,143,124,.10);
+
+  --glow-gold:    0 0 20px rgba(158,123,26,.16);
+  --glow-blue:    0 0 20px rgba(58,85,217,.14);
+  --glow-teal:    0 0 20px rgba(12,143,124,.12);
+
+  --grad-hero:    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(58,85,217,.06) 0%, transparent 60%),
+                  radial-gradient(ellipse 60% 40% at 80% 100%, rgba(158,123,26,.07) 0%, transparent 50%);
 }
 
 /* ── @keyframes library ─────────────────────────────────────────────── */
