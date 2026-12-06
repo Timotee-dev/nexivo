@@ -37,6 +37,11 @@ def setup_periodic_tasks(sender, **kwargs):
     # 24h event reminders: check every 15 minutes
     sender.add_periodic_task(900.0, send_event_reminders_task.s(), name="event-reminders")
 
+    # Safety net for paid-but-unconfirmed bookings, every 2 minutes
+    sender.add_periodic_task(
+        120.0, sweep_unconfirmed_payments_task.s(), name="sweep-unconfirmed-payments"
+    )
+
 
 @app.task(bind=True, max_retries=3, default_retry_delay=60)
 def expire_stale_bookings_task(self):
@@ -44,6 +49,71 @@ def expire_stale_bookings_task(self):
         from bookings.services import expire_stale_bookings
         count = expire_stale_bookings()
         return {"expired": count}
+    except Exception as exc:
+        raise self.retry(exc=exc)
+
+
+@app.task(bind=True, max_retries=2)
+def sweep_unconfirmed_payments_task(self):
+    """
+    Safety net for the worst failure this platform has: the customer's money
+    leaves their account and no ticket is ever issued.
+
+    Confirmation normally happens twice over — the browser coming back from
+    the gateway, and the gateway's webhook. Both can fail: the buyer closes
+    the tab, the webhook never arrives or arrives while the service is
+    asleep. When both miss, the booking sits on Pending Payment forever and
+    nobody finds out until the buyer complains.
+
+    So every two minutes we ask the gateway directly about every payment
+    still pending, and finalise the ones it reports as paid. The gateway is
+    the source of truth for money; this just stops us from taking its word
+    for it only when we happen to be listening.
+
+    verify_and_finalize_payment() locks the row and is idempotent, so this
+    cannot double-confirm a booking or re-send a ticket that already went.
+    """
+    import logging
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    logger = logging.getLogger(__name__)
+
+    try:
+        from payments.models import Payment
+        from payments.services import verify_and_finalize_payment
+
+        now = timezone.now()
+        stale = list(
+            Payment.objects.filter(
+                status__in=[Payment.Status.PENDING, Payment.Status.INITIALIZED],
+                # Old enough that the normal paths have had their chance,
+                # recent enough that we are not re-checking ancient attempts.
+                created_at__lte=now - timedelta(minutes=2),
+                created_at__gte=now - timedelta(hours=24),
+            )
+            .select_related("booking")
+            .order_by("created_at")[:50]
+        )
+
+        rescued = 0
+        for payment in stale:
+            try:
+                result = verify_and_finalize_payment(payment)
+                if result.status == Payment.Status.SUCCESSFUL:
+                    rescued += 1
+                    logger.warning(
+                        "Sweeper rescued payment %s (%s): gateway said paid but the "
+                        "booking was still unconfirmed.",
+                        payment.gateway_reference,
+                        payment.id,
+                    )
+            except Exception as e:
+                # One bad payment must not stop the rest of the sweep.
+                logger.error("Sweeper failed on payment %s: %s", payment.gateway_reference, e)
+
+        return f"checked {len(stale)} pending payment(s), rescued {rescued}"
     except Exception as exc:
         raise self.retry(exc=exc)
 
