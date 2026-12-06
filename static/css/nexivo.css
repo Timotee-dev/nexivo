@@ -51,6 +51,12 @@
   --shadow-lg:   0 16px 48px rgba(0,0,0,.7);
   --glow-gold:   0 0 24px rgba(212,175,70,.18);
 
+  /* Chrome — translucent bars (nav, filter bar, sticky CTA). Each rule
+     keeps its own alpha, so only the colour channel is themed. */
+  --chrome-rgb:  9,9,9;
+  --backdrop:    rgba(0,0,0,.75);
+  --on-gold:     var(--on-gold);   /* text sitting on a gold fill */
+
   /* Shape */
   --radius:      10px;
   --radius-lg:   18px;
@@ -113,6 +119,10 @@
   --shadow-lg:   0 14px 40px rgba(20,19,15,.14);
   --glow-gold:   0 0 20px rgba(158,123,26,.16);
 
+  --chrome-rgb:  250,248,243;
+  --backdrop:    rgba(20,19,15,.45);
+  --on-gold:     #FFFFFF;
+
   color-scheme: light;
 }
 
@@ -152,7 +162,7 @@ h1, h2, h3, h4, h5 { line-height: 1.2; text-wrap: balance; }
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(9,9,9,.92);
+  background: rgba(var(--chrome-rgb),.92);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -251,7 +261,7 @@ h1, h2, h3, h4, h5 { line-height: 1.2; text-wrap: balance; }
 }
 .btn--gold {
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
   font-weight: 700;
 }
 .btn--gold:hover {
@@ -324,7 +334,7 @@ h1, h2, h3, h4, h5 { line-height: 1.2; text-wrap: balance; }
 }
 .card__badge--featured {
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
 }
 .card__badge--free {
   background: rgba(45,154,107,.2);
@@ -493,7 +503,7 @@ h1, h2, h3, h4, h5 { line-height: 1.2; text-wrap: balance; }
 
 /* ── Search & Filter bar ─────────────────────────────────────────────── */
 .filter-bar {
-  background: rgba(9,9,9,.9);
+  background: rgba(var(--chrome-rgb),.9);
   border-bottom: 1px solid var(--border);
   padding: 14px 0;
   position: sticky;
@@ -535,7 +545,7 @@ h1, h2, h3, h4, h5 { line-height: 1.2; text-wrap: balance; }
 }
 .filter-chip--active {
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
   border-color: var(--gold);
   font-weight: 700;
 }
@@ -839,7 +849,7 @@ h1, h2, h3, h4, h5 { line-height: 1.2; text-wrap: balance; }
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,.75);
+  background: var(--backdrop);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -973,7 +983,7 @@ body.modal-open { overflow: hidden; }
 }
 .toast--success { background: rgba(45,154,107,.15); border-color: rgba(45,154,107,.4); color: #5DDC9E; }
 .toast--error   { background: rgba(217,79,79,.15);  border-color: rgba(217,79,79,.4);  color: #F88; }
-.toast--gold    { background: var(--gold); color: #0a0a0a; border-color: var(--gold-hi); }
+.toast--gold    { background: var(--gold); color: var(--on-gold); border-color: var(--gold-hi); }
 @keyframes toastIn {
   from { opacity: 0; transform: translateX(20px); }
   to   { opacity: 1; transform: none; }
@@ -1075,7 +1085,7 @@ body.modal-open { overflow: hidden; }
   color: var(--text);
   font-weight: 700;
 }
-.qty-btn:hover { background: var(--gold); color: #0a0a0a; border-color: var(--gold); }
+.qty-btn:hover { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
 .checkout-total {
   margin-top: 20px;
   padding-top: 20px;
@@ -1172,7 +1182,7 @@ body.modal-open { overflow: hidden; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(9,9,9,.7);
+  background: rgba(var(--chrome-rgb),.7);
   z-index: 10;
   backdrop-filter: blur(4px);
 }
@@ -1520,8 +1530,8 @@ body.modal-open { overflow: hidden; }
 .hero-v2__search {
   display: flex;
   align-items: stretch;
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.14);
+  background: var(--surface-2);
+  border: 1px solid var(--border-hi);
   border-radius: var(--radius-lg);
   overflow: hidden;
   max-width: 560px;
@@ -1540,7 +1550,7 @@ body.modal-open { overflow: hidden; }
 .hero-v2__search input::placeholder { color: var(--text-mute); }
 .hero-v2__search button {
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
   font-weight: 700;
   font-size: .875rem;
   padding: 0 22px;
@@ -1562,8 +1572,8 @@ body.modal-open { overflow: hidden; }
   gap: 6px;
   padding: 7px 14px;
   border-radius: 40px;
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.12);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   font-size: .8125rem;
   font-weight: 500;
   color: var(--text-sub);
@@ -1666,7 +1676,7 @@ body.modal-open { overflow: hidden; }
   border-radius: 40px;
   z-index: 2;
 }
-.ev-card__status--featured { background: var(--gold); color: #0a0a0a; }
+.ev-card__status--featured { background: var(--gold); color: var(--on-gold); }
 .ev-card__status--trending  { background: rgba(217,79,79,.85); color: #fff; }
 .ev-card__status--free      { background: rgba(45,154,107,.85); color: #fff; }
 .ev-card__status--hot       { background: rgba(212,175,70,.2); border: 1px solid rgba(212,175,70,.4); color: var(--gold); }
@@ -1687,7 +1697,7 @@ body.modal-open { overflow: hidden; }
 .ev-card:hover .ev-card__cta { opacity: 1; }
 .ev-card__cta-btn {
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
   font-weight: 700;
   font-size: .8125rem;
   padding: 8px 18px;
@@ -2045,7 +2055,7 @@ body.modal-open { overflow: hidden; }
 .checkout-v2__step--done .step-num {
   border-color: var(--gold);
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
 }
 .step-label {
   font-size: .65rem;
@@ -2466,7 +2476,7 @@ body.modal-open { overflow: hidden; }
   text-decoration: none;
 }
 .page-btn:hover { border-color: rgba(212,175,70,.3); color: var(--gold); }
-.page-btn--active { background: var(--gold); color: #0a0a0a; border-color: var(--gold); }
+.page-btn--active { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
 .page-btn:disabled { opacity: .4; cursor: not-allowed; }
 
 /* ── Responsive additions ─────────────────────────────────────────────── */
@@ -2905,7 +2915,7 @@ body.modal-open { overflow: hidden; }
   .mobile-checkout-bar {
     position: fixed;
     bottom: 0; left: 0; right: 0;
-    background: rgba(9,9,9,.95);
+    background: rgba(var(--chrome-rgb),.95);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid rgba(212,175,70,.15);
