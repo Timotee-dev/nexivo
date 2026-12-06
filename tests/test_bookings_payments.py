@@ -200,3 +200,111 @@ class TicketScanTest(TestCase):
         self.assertEqual(result["result"], TicketScanLog.Result.INVALID)
         log = TicketScanLog.objects.filter(result=TicketScanLog.Result.INVALID).first()
         self.assertIsNotNone(log)
+
+
+class DuplicateConfirmationTest(TestCase):
+    """
+    The browser redirect and the gateway webhook both finalise the same
+    payment, within a second or two of each other. Before the row lock, both
+    read PENDING, both passed the idempotency check and both confirmed the
+    booking — so buyers received two and three copies of the same ticket
+    email, and the sale was counted more than once.
+
+    These assert the second finalise is a no-op. They are the regression
+    guard: if someone removes the select_for_update, CI fails here.
+    """
+
+    def setUp(self):
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.booking = create_booking(
+            customer=self.cust,
+            event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        with patch("payments.gateways.paystack.PaystackClient.initialize_transaction") as m:
+            m.return_value = {"checkout_url": "https://fake.url", "raw": {}}
+            initialize_payment(booking=self.booking, gateway="paystack")
+        self.payment = Payment.objects.first()
+
+    def _finalize(self):
+        """One caller finalising the payment — redirect or webhook, same path."""
+        with patch("payments.gateways.paystack.PaystackClient.verify_transaction") as m:
+            m.return_value = {
+                "status": "success",
+                "amount": self.payment.amount,
+                "currency": "NGN",
+                "gateway_transaction_id": "TXDUP",
+            }
+            verify_and_finalize_payment(self.payment)
+
+    def test_finalizing_twice_sends_one_email(self):
+        with patch("notifications.services.notify_booking_confirmed") as notify:
+            self._finalize()
+            self._finalize()
+        self.assertEqual(notify.call_count, 1)
+
+    def test_finalizing_twice_issues_tickets_once(self):
+        self._finalize()
+        self._finalize()
+        self.assertEqual(Ticket.objects.filter(booking_item__booking=self.booking).count(), 1)
+
+    def test_finalizing_twice_counts_the_sale_once(self):
+        self._finalize()
+        self._finalize()
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.tickets_sold_count, 1)
+
+
+class PaymentSweeperTest(TestCase):
+    """
+    The worst failure this platform has: the gateway took the money and no
+    ticket was ever issued, because the redirect and the webhook both missed.
+    The sweeper asks the gateway directly every two minutes.
+    """
+
+    def setUp(self):
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.booking = create_booking(
+            customer=self.cust,
+            event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        with patch("payments.gateways.paystack.PaystackClient.initialize_transaction") as m:
+            m.return_value = {"checkout_url": "https://fake.url", "raw": {}}
+            initialize_payment(booking=self.booking, gateway="paystack")
+        self.payment = Payment.objects.first()
+        # Old enough that the normal paths have had their chance.
+        Payment.objects.filter(pk=self.payment.pk).update(
+            created_at=timezone.now() - datetime.timedelta(minutes=10)
+        )
+
+    def _sweep(self, gateway_status="success"):
+        from config.celery import sweep_unconfirmed_payments_task
+
+        with patch("payments.gateways.paystack.PaystackClient.verify_transaction") as m:
+            m.return_value = {
+                "status": gateway_status,
+                "amount": self.payment.amount,
+                "currency": "NGN",
+                "gateway_transaction_id": "TXSWEEP",
+            }
+            return sweep_unconfirmed_payments_task.apply()
+
+    def test_sweeper_confirms_a_booking_the_gateway_says_was_paid(self):
+        self.assertEqual(self.booking.status, Booking.Status.PENDING)
+        self._sweep()
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, Booking.Status.CONFIRMED)
+        self.assertEqual(Ticket.objects.filter(booking_item__booking=self.booking).count(), 1)
+
+    def test_sweeper_leaves_unpaid_bookings_alone(self):
+        self._sweep(gateway_status="pending")
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, Booking.Status.PENDING)
+        self.assertEqual(Ticket.objects.filter(booking_item__booking=self.booking).count(), 0)
+
+    def test_sweeper_does_not_resend_for_an_already_confirmed_booking(self):
+        self._sweep()
+        with patch("notifications.services.notify_booking_confirmed") as notify:
+            self._sweep()
+        self.assertEqual(notify.call_count, 0)
