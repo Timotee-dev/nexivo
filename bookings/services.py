@@ -225,6 +225,12 @@ def confirm_booking(booking: Booking, force_resend: bool = False):
     """
     from tickets.services_ticketing import generate_tickets_for_booking
 
+    # Lock the booking too, so the idempotency check below is a real check
+    # and not a race. Belt and braces: the payment row is already locked on
+    # the webhook/redirect path, but the admin's force-confirm action comes
+    # in here directly.
+    booking = Booking.objects.select_for_update().get(pk=booking.pk)
+
     if booking.status == Booking.Status.CONFIRMED:
         if force_resend:
             try:

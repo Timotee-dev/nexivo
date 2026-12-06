@@ -50,12 +50,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    const res  = await fetch('/api/v1/payments/verify/', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ reference }),
-    });
-    const data = await res.json();
+    // Paystack has often not settled by the time the browser lands here, and
+    // the webhook that finishes the job can be a minute or two behind. Keep
+    // checking instead of telling the buyer "pending" and leaving them to
+    // assume their money vanished — that is what makes people message you.
+    const verify = async () => {
+      const res = await fetch('/api/v1/payments/verify/', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ reference }),
+      });
+      return res.json();
+    };
+
+    let data = await verify();
+    const deadline = Date.now() + 90000;   // keep trying for 90s
+    while (data.status === 'pending' && Date.now() < deadline) {
+      subEl.textContent = 'Payment received. Issuing your ticket — this can take a moment, please stay on this page.';
+      await new Promise(r => setTimeout(r, 3000));
+      data = await verify();
+    }
 
     if (data.status === 'successful') {
       setIcon('🎉', 'var(--gold)');
@@ -78,8 +92,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     } else if (data.status === 'pending') {
       setIcon('⏳', 'var(--amber)');
-      titleEl.textContent = 'Payment Pending';
-      subEl.textContent   = 'Your payment is being processed. You\'ll receive a confirmation email once it clears.';
+      titleEl.textContent = 'Still processing';
+      subEl.innerHTML     = `Your payment is still clearing with the bank. Your ticket will be emailed as soon as it does — usually within a few minutes. Nothing more to do. Reference: <code style="background:var(--surface-2);padding:2px 6px;border-radius:4px;font-size:.875rem">${reference}</code>`;
       showActions(`<a href="${token ? '/dashboard/customer/' : '/'}" class="btn btn--outline">Back to ${token ? 'Dashboard' : 'Home'}</a>`);
 
     } else if (data.status === 'cancelled') {

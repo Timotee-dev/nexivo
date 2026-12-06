@@ -143,6 +143,18 @@ def verify_and_finalize_payment(payment: Payment):
     payment + booking accordingly. Idempotent: re-verifying an already
     SUCCESSFUL payment is a no-op.
     """
+    # Lock this payment row for the rest of the transaction.
+    #
+    # Two callers reach this function for the same payment within a second or
+    # two of each other: the browser redirect (VerifyPaymentView) and the
+    # gateway's webhook. Without a lock both read PENDING, both pass the
+    # check below, and both finalise — which is why buyers have been getting
+    # two and three copies of the same ticket email. @transaction.atomic
+    # alone does not prevent it: under READ COMMITTED both transactions see
+    # the old row. With the lock, the second caller waits here until the
+    # first commits, then reads SUCCESSFUL and returns.
+    payment = Payment.objects.select_for_update().get(pk=payment.pk)
+
     if payment.status == Payment.Status.SUCCESSFUL:
         return payment
 
