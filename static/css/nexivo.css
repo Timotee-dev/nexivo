@@ -55,7 +55,7 @@
      keeps its own alpha, so only the colour channel is themed. */
   --chrome-rgb:  9,9,9;
   --backdrop:    rgba(0,0,0,.75);
-  --on-gold:     var(--on-gold);   /* text sitting on a gold fill */
+  --on-gold:     #0a0a0a;   /* text sitting on a gold fill */
 
   /* Shape */
   --radius:      10px;
