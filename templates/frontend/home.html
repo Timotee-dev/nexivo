@@ -83,7 +83,7 @@
   letter-spacing: -.03em;
   max-width: 640px;
   margin-bottom: 22px;
-  color: #F7F5F0;
+  color: var(--text);
 }
 .hero-v2__title em {
   font-style: italic;
@@ -91,7 +91,7 @@
 }
 .hero-v2__sub {
   font-size: 1.0625rem;
-  color: rgba(247,245,240,.65);
+  color: var(--text-sub);
   max-width: 480px;
   line-height: 1.75;
   margin-bottom: 44px;
@@ -118,15 +118,15 @@
   padding: 16px 20px;
   font-size: .9375rem;
   background: transparent;
-  color: #F7F5F0;
+  color: var(--text);
   border: none;
   outline: none;
 }
-.hero-v2__search input::placeholder { color: rgba(255,255,255,.3); }
+.hero-v2__search input::placeholder { color: var(--text-mute); }
 .hero-v2__search button {
   padding: 0 28px;
   background: var(--gold);
-  color: #0a0a0a;
+  color: var(--on-gold);
   font-weight: 700;
   font-size: .875rem;
   letter-spacing: .03em;
@@ -147,12 +147,12 @@
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  border: 1px solid rgba(255,255,255,.12);
+  border: 1px solid var(--border);
   border-radius: 40px;
   font-size: .8rem;
   font-weight: 500;
-  color: rgba(247,245,240,.7);
-  background: rgba(255,255,255,.04);
+  color: var(--text-sub);
+  background: var(--surface-2);
   cursor: pointer;
   transition: all .2s;
   text-decoration: none;
@@ -466,6 +466,29 @@
   .why-grid { grid-template-columns: 1fr; }
   .why-item { border-right: none; border-bottom: 1px solid var(--border); }
   .why-item:last-child { border-bottom: none; }
+}
+
+/* Light theme — the hero is a dark cinematic block by default. In light
+   mode the same photograph stays, but the washes over it go pale and the
+   text flips, so the top of the page matches the rest. */
+:root[data-theme="light"] .hero-v2 { background: var(--bg); }
+:root[data-theme="light"] .hero-v2__bg { opacity: .22; }
+:root[data-theme="light"] .hero-v2__bg-fallback {
+  background:
+    radial-gradient(ellipse 120% 80% at 60% 20%, rgba(158,123,26,.16) 0%, transparent 55%),
+    radial-gradient(ellipse 80% 60% at 20% 80%, rgba(158,123,26,.10) 0%, transparent 60%),
+    linear-gradient(160deg, #FFFDF6 0%, #FAF8F3 40%, #F2EFE7 100%);
+}
+:root[data-theme="light"] .hero-v2__overlay {
+  background: linear-gradient(
+    to right,
+    rgba(250,248,243,.95) 0%,
+    rgba(250,248,243,.82) 45%,
+    rgba(250,248,243,.45) 100%
+  );
+}
+:root[data-theme="light"] .hero-v2__overlay-bottom {
+  background: linear-gradient(to top, var(--bg), transparent);
 }
 </style>
 
