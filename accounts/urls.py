@@ -13,7 +13,6 @@ from accounts.views import (
     MeView,
     RegisterView,
     SubmitBankAccountView,
-    SubmitNINView,
 )
 
 app_name = "accounts"
@@ -30,7 +29,6 @@ urlpatterns = [
     path("account/",             DeleteAccountView.as_view(),  name="delete_account"),
     # Host
     path("host-profile/",        HostProfileView.as_view(),   name="host_profile"),
-    path("host-profile/verify-nin/",   SubmitNINView.as_view(),       name="verify_nin"),
     path("host-profile/bank-account/", SubmitBankAccountView.as_view(), name="bank_account"),
     # Security
     path("captcha-verify/",      CaptchaVerifyView.as_view(), name="captcha_verify"),

@@ -143,26 +143,17 @@ class HostProfileSerializer(serializers.ModelSerializer):
         model = HostProfile
         fields = [
             "id", "user", "business_name", "business_description", "business_logo",
-            "nin_verification_status", "nin_verified", "bank_name", "account_number",
+            "bank_name", "account_number",
             "account_name", "bank_details_verified", "can_sell_paid_tickets",
             "total_events_created", "total_tickets_sold", "total_revenue",
             "average_rating", "created_at",
         ]
         read_only_fields = [
-            "id", "user", "nin_verification_status", "nin_verified",
+            "id", "user",
             "bank_details_verified", "can_sell_paid_tickets",
             "total_events_created", "total_tickets_sold", "total_revenue",
             "average_rating", "created_at",
         ]
-
-
-class NINSubmissionSerializer(serializers.Serializer):
-    nin_number = serializers.CharField(min_length=11, max_length=11)
-
-    def validate_nin_number(self, value):
-        if not value.isdigit():
-            raise serializers.ValidationError("NIN must be exactly 11 digits.")
-        return value
 
 
 class BankAccountSerializer(serializers.Serializer):

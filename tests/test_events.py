@@ -1,5 +1,5 @@
 """
-Tests for events: CRUD, search/filter, publish lifecycle, NIN gate, geolocation.
+Tests for events: CRUD, search/filter, publish lifecycle, geolocation.
 """
 
 import datetime
@@ -16,7 +16,7 @@ def make_verified_host():
     host = User.objects.create_user(
         email="host@nexivo.test", password="pass", username="host1", role=User.Role.HOST
     )
-    p = HostProfile.objects.create(user=host, nin_verified=True, bank_details_verified=True)
+    p = HostProfile.objects.create(user=host, bank_details_verified=True)
     p.refresh_paid_ticket_eligibility()
     return host
 

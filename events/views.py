@@ -476,7 +476,7 @@ class TicketTypeListCreateView(generics.ListCreateAPIView):
             profile = getattr(self.request.user, "host_profile", None)
             if not (profile and profile.can_sell_paid_tickets):
                 raise PermissionDenied(
-                    "You must complete NIN and bank verification before adding paid ticket types."
+                    "Add your bank account before creating paid ticket types."
                 )
 
         serializer.save(event=event, quantity_remaining=serializer.validated_data["quantity_total"])

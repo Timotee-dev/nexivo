@@ -1,5 +1,5 @@
 """
-Tests for accounts: registration, login, JWT, NIN, bank account, OAuth.
+Tests for accounts: registration, login, JWT, bank account, OAuth.
 """
 
 from django.test import TestCase
@@ -128,19 +128,3 @@ class NINVerificationTest(TestCase):
         login = self.client.post("/api/v1/auth/login/", {"identifier": "host@nexivo.test", "password": "TestPass123!"}, format="json")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
 
-    def test_submit_nin_sets_pending(self):
-        resp = self.client.post("/api/v1/auth/host-profile/verify-nin/", {"nin_number": "12345678901"}, format="json")
-        self.assertEqual(resp.status_code, 202)
-        self.profile.refresh_from_db()
-        self.assertEqual(self.profile.nin_verification_status, HostProfile.VerificationStatus.PENDING)
-
-    def test_nin_must_be_11_digits(self):
-        resp = self.client.post("/api/v1/auth/host-profile/verify-nin/", {"nin_number": "1234"}, format="json")
-        self.assertEqual(resp.status_code, 400)
-
-    def test_customer_cannot_submit_nin(self):
-        customer = make_user(email="cust2@nexivo.test")
-        login = self.client.post("/api/v1/auth/login/", {"identifier": "cust2@nexivo.test", "password": "TestPass123!"}, format="json")
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
-        resp = self.client.post("/api/v1/auth/host-profile/verify-nin/", {"nin_number": "12345678901"}, format="json")
-        self.assertEqual(resp.status_code, 403)

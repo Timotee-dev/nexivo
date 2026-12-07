@@ -1,7 +1,7 @@
 """
 Authentication views for Nexivo.
 Handles registration, login (email or phone), JWT, OAuth (Google/Apple),
-NIN verification submission, and bank account submission.
+and bank account submission.
 """
 
 from django.conf import settings
@@ -18,7 +18,6 @@ from accounts.serializers import (
     ChangePasswordSerializer,
     EmailOrPhoneLoginSerializer,
     HostProfileSerializer,
-    NINSubmissionSerializer,
     RegisterSerializer,
     UserSerializer,
 )
@@ -149,30 +148,6 @@ class HostProfileView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         profile, _ = HostProfile.objects.get_or_create(user=self.request.user)
         return profile
-
-
-class SubmitNINView(APIView):
-    """POST /api/v1/auth/host-profile/verify-nin/"""
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        if not request.user.is_host:
-            return Response({"detail": "Only hosts can submit NIN verification."}, status=403)
-
-        serializer = NINSubmissionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        profile, _ = HostProfile.objects.get_or_create(user=request.user)
-        profile.nin_number = serializer.validated_data["nin_number"]
-        profile.nin_verification_status = HostProfile.VerificationStatus.PENDING
-        profile.nin_submitted_at = timezone.now()
-        profile.save(update_fields=["nin_number", "nin_verification_status", "nin_submitted_at"])
-
-        return Response(
-            {"detail": "NIN submitted.", "status": profile.nin_verification_status},
-            status=202,
-        )
 
 
 class SubmitBankAccountView(APIView):

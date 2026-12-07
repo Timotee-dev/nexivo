@@ -17,7 +17,7 @@ from payments.models import Payment
 
 def full_setup():
     host = User.objects.create_user(email="host@a.test", password="pass", username="host", role=User.Role.HOST)
-    p = HostProfile.objects.create(user=host, nin_verified=True, bank_details_verified=True)
+    p = HostProfile.objects.create(user=host, bank_details_verified=True)
     p.refresh_paid_ticket_eligibility()
     cust = User.objects.create_user(email="cust@a.test", password="pass", username="cust", role=User.Role.CUSTOMER)
     event = Event.objects.create(

@@ -50,9 +50,9 @@ class IsHostOrSuperAdmin(BasePermission):
 
 
 class IsVerifiedHost(BasePermission):
-    """Host must have NIN-verified + bank-verified status to sell paid tickets."""
+    """Host must have verified bank details to sell paid tickets."""
 
-    message = "You must complete NIN and bank verification before selling paid tickets."
+    message = "Add your bank account before selling paid tickets."
 
     def has_permission(self, request, view):
         user = request.user

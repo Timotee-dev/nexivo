@@ -183,8 +183,13 @@ class HostProfile(EncryptedFieldsMixin, models.Model):
         return f"HostProfile<{self.user.email}>"
 
     def refresh_paid_ticket_eligibility(self):
-        """Host can only sell paid tickets once NIN is verified AND bank details verified."""
-        eligible = self.nin_verified and self.bank_details_verified
+        """
+        A host can sell paid tickets once their bank details are verified.
+
+        Bank details are required because there is nowhere to send the money
+        without them. Nothing else gates it.
+        """
+        eligible = self.bank_details_verified
         if eligible != self.can_sell_paid_tickets:
             self.can_sell_paid_tickets = eligible
             self.save(update_fields=["can_sell_paid_tickets"])

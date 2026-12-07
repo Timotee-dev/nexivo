@@ -29,7 +29,7 @@ class PlatformSettings(models.Model):
         help_text="Flat fee in NGN added per transaction, on top of the percentage fee.",
     )
 
-    require_nin_for_paid_tickets = models.BooleanField(default=True)
+    require_nin_for_paid_tickets = models.BooleanField(default=False)  # retired; kept so the column stays
     require_email_verification = models.BooleanField(default=True)
     maintenance_mode = models.BooleanField(default=False)
 

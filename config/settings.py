@@ -279,9 +279,6 @@ GOOGLE_OAUTH_CLIENT_ID = config("GOOGLE_OAUTH_CLIENT_ID", default="")
 GOOGLE_OAUTH_CLIENT_SECRET = config("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 APPLE_OAUTH_CLIENT_ID = config("APPLE_OAUTH_CLIENT_ID", default="")
 
-# ── NIN verification ──────────────────────────────────────────────────────
-NIN_VERIFICATION_PROVIDER_URL = config("NIN_VERIFICATION_PROVIDER_URL", default="")
-NIN_VERIFICATION_API_KEY = config("NIN_VERIFICATION_API_KEY", default="")
 
 # ── Notifications ──────────────────────────────────────────────────────────
 WHATSAPP_API_URL = config("WHATSAPP_API_URL", default="")

@@ -299,11 +299,11 @@ def notify_payout_completed(payout):
 
 
 def notify_host_verification_update(host_profile):
-    status = host_profile.nin_verification_status
+    status = "verified" if host_profile.bank_details_verified else "pending"
     _dispatch(
         user=host_profile.user,
         event_type=Notification.EventType.HOST_VERIFICATION_UPDATE,
         subject="Update on your host verification",
-        body=f"Your NIN verification is now: {status}.",
-        whatsapp_message=f"Your NIN verification status: {status}.",
+        body=f"Your host account is now: {status}.",
+        whatsapp_message=f"Your host account status: {status}.",
     )
