@@ -23,6 +23,7 @@ requests>=2.31
 celery>=5.3
 django-celery-beat>=2.6
 redis>=5.0
+django-redis>=5.4          # settings.py selects this cache backend whenever REDIS_URL is set
 
 # File handling & generation
 Pillow>=10.3
