@@ -263,6 +263,46 @@ class EventGallery(models.Model):
         return f"Image for {self.event.title}"
 
 
+class EventSponsor(models.Model):
+    """
+    A sponsor credited on an event page.
+
+    Hosts add the businesses that backed their event so attendees can see who
+    made it happen — and so the host has something concrete to offer when
+    asking for sponsorship in the first place.
+    """
+
+    class Tier(models.TextChoices):
+        HEADLINE = "headline", "Headline Sponsor"
+        MAJOR = "major", "Major Sponsor"
+        SUPPORTING = "supporting", "Supporting Sponsor"
+        PARTNER = "partner", "Partner"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="sponsors")
+
+    name = models.CharField(max_length=120)
+    logo = models.ImageField(upload_to="event_sponsors/%Y/%m/", blank=True, null=True, max_length=500)
+    website_url = models.URLField(blank=True, null=True)
+    blurb = models.CharField(
+        max_length=200, blank=True, null=True,
+        help_text="One line about the sponsor, shown under their name.",
+    )
+    tier = models.CharField(max_length=20, choices=Tier.choices, default=Tier.PARTNER, db_index=True)
+
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "event_sponsors"
+        ordering = ["display_order", "created_at"]
+        indexes = [models.Index(fields=["event", "is_active"])]
+
+    def __str__(self):
+        return f"{self.name} — {self.event.title}"
+
+
 class TicketType(models.Model):
     """
     A purchasable ticket tier within an event (VIP, Regular, Free, Early Bird, etc).

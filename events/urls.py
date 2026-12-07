@@ -10,6 +10,8 @@ from events.views import (
     EventListView,
     EventModerationView,
     EventPublishView,
+    EventSponsorDetailView,
+    EventSponsorListCreateView,
     FeaturedEventsView,
     MyEventsView,
     NearbyEventsView,
@@ -42,6 +44,8 @@ urlpatterns = [
     path("<slug:slug>/moderate/", EventModerationView.as_view(), name="event_moderate"),
     path("<slug:slug>/favorite/", ToggleFavoriteView.as_view(), name="event_favorite"),
     path("<slug:slug>/gallery/", EventGalleryView.as_view(), name="event_gallery"),
+    path("<slug:slug>/sponsors/", EventSponsorListCreateView.as_view(), name="event_sponsors"),
+    path("sponsors/<uuid:pk>/", EventSponsorDetailView.as_view(), name="event_sponsor_detail"),
     path("<slug:slug>/ticket-types/", TicketTypeListCreateView.as_view(), name="ticket_type_list"),
     path("ticket-types/<uuid:pk>/", TicketTypeDetailView.as_view(), name="ticket_type_detail"),
 ]

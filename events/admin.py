@@ -11,7 +11,7 @@ from django.utils import timezone
 
 logger = logging.getLogger("nexivo")
 
-from events.models import Category, Event, EventGallery, TicketType
+from events.models import EventSponsor, Category, Event, EventGallery, TicketType
 
 
 class TicketTypeInline(admin.TabularInline):
@@ -506,3 +506,11 @@ class TicketTypeAdmin(admin.ModelAdmin):
     list_display = ["name", "event", "price", "is_free", "quantity_total", "quantity_remaining", "is_active"]
     list_filter = ["is_free", "is_active", "is_early_bird"]
     search_fields = ["name", "event__title"]
+
+
+@admin.register(EventSponsor)
+class EventSponsorAdmin(admin.ModelAdmin):
+    list_display = ["name", "event", "tier", "is_active", "display_order", "created_at"]
+    list_filter = ["tier", "is_active"]
+    search_fields = ["name", "event__title"]
+    autocomplete_fields = ["event"] if hasattr(admin, "autocomplete_fields") else []

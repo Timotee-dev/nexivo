@@ -12,7 +12,7 @@ from accounts.models import AuditLog
 from core.permissions import IsHostOrSuperAdmin, IsOwnerOrSuperAdmin, IsVerifiedHost, ReadOnlyOrSuperAdmin
 from events.filters import EventFilter
 from events.geo import nearby_event_ids
-from events.models import Category, Event, EventGallery, TicketType
+from events.models import EventSponsor, Category, Event, EventGallery, TicketType
 from events.serializers import (
     CategorySerializer,
     EventCreateSerializer,
@@ -20,7 +20,7 @@ from events.serializers import (
     EventGallerySerializer,
     EventListSerializer,
     EventModerationSerializer,
-    TicketTypeSerializer,
+    TicketTypeSerializer, EventSponsorSerializer,
 )
 
 
@@ -486,6 +486,50 @@ class TicketTypeDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = TicketTypeSerializer
     permission_classes = [IsAuthenticated]
     queryset = TicketType.objects.select_related("event")
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if obj.event.host != request.user and not request.user.is_super_admin:
+            raise PermissionDenied("You do not own this event.")
+
+
+class EventSponsorListCreateView(generics.ListCreateAPIView):
+    """
+    GET (public) / POST (event owner)
+    /api/v1/events/<slug>/sponsors/
+
+    Who backed this event. Public on read so attendees can see the credit,
+    and so a host can show a prospective sponsor exactly where their name
+    will appear.
+    """
+
+    serializer_class = EventSponsorSerializer
+
+    def get_permissions(self):
+        return [AllowAny()] if self.request.method == "GET" else [IsAuthenticated()]
+
+    def get_event(self):
+        return generics.get_object_or_404(Event, slug=self.kwargs["slug"])
+
+    def get_queryset(self):
+        qs = self.get_event().sponsors.all()
+        if self.request.method == "GET" and not self.request.user.is_authenticated:
+            qs = qs.filter(is_active=True)
+        return qs
+
+    def perform_create(self, serializer):
+        event = self.get_event()
+        if event.host != self.request.user and not self.request.user.is_super_admin:
+            raise PermissionDenied("You do not own this event.")
+        serializer.save(event=event)
+
+
+class EventSponsorDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """PATCH/DELETE /api/v1/events/sponsors/<uuid:pk>/ — event owner only."""
+
+    serializer_class = EventSponsorSerializer
+    permission_classes = [IsAuthenticated]
+    queryset = EventSponsor.objects.select_related("event")
 
     def check_object_permissions(self, request, obj):
         super().check_object_permissions(request, obj)

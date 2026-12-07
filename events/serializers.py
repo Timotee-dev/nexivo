@@ -3,7 +3,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from accounts.serializers import UserPublicSerializer
-from events.models import Category, Event, EventGallery, TicketType
+from events.models import Category, Event, EventGallery, EventSponsor, TicketType
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -20,6 +20,18 @@ class EventGallerySerializer(serializers.ModelSerializer):
         model = EventGallery
         fields = ["id", "image", "caption", "display_order"]
         read_only_fields = ["id"]
+
+
+class EventSponsorSerializer(serializers.ModelSerializer):
+    tier_display = serializers.CharField(source="get_tier_display", read_only=True)
+
+    class Meta:
+        model = EventSponsor
+        fields = [
+            "id", "name", "logo", "website_url", "blurb",
+            "tier", "tier_display", "display_order", "is_active", "created_at",
+        ]
+        read_only_fields = ["id", "tier_display", "created_at"]
 
 
 class TicketTypeSerializer(serializers.ModelSerializer):
@@ -57,6 +69,11 @@ class EventListSerializer(serializers.ModelSerializer):
     is_sold_out = serializers.BooleanField(read_only=True)
     distance_km = serializers.FloatField(read_only=True, required=False)
 
+    def get_sponsors(self, obj):
+        """Active sponsors only — a host deactivating one should hide it."""
+        qs = obj.sponsors.filter(is_active=True)
+        return EventSponsorSerializer(qs, many=True, context=self.context).data
+
     class Meta:
         model = Event
         fields = [
@@ -81,6 +98,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
     )
     ticket_types = TicketTypeSerializer(many=True, read_only=True)
     gallery_images = EventGallerySerializer(many=True, read_only=True)
+    sponsors = serializers.SerializerMethodField()
 
     is_upcoming = serializers.BooleanField(read_only=True)
     is_live = serializers.BooleanField(read_only=True)
@@ -102,7 +120,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "is_featured", "max_capacity", "view_count", "tickets_sold_count",
             "favorite_count", "average_rating", "review_count",
             "requires_age_verification", "minimum_age", "refund_policy",
-            "terms_and_conditions", "ticket_types", "gallery_images",
+            "terms_and_conditions", "ticket_types", "gallery_images", "sponsors",
             "is_upcoming", "is_live", "is_past", "is_sold_out", "is_physical",
             "is_virtual", "total_tickets_remaining", "is_favorited",
             "published_at", "created_at", "updated_at", "marketer_referral_code",
