@@ -148,7 +148,14 @@ def notify_booking_confirmed(booking):
 
 
 def notify_payment_successful(payment):
-    notify_booking_confirmed(payment.booking)
+    # Deliberately does NOT send the booking confirmation email.
+    #
+    # Its only caller, verify_and_finalize_payment(), calls confirm_booking()
+    # a few lines earlier, and confirm_booking() already sends that email.
+    # Calling notify_booking_confirmed() here as well sent every buyer two
+    # identical ticket emails, seconds apart, on every single purchase — and
+    # two identical mails with PDF attachments is exactly the pattern that
+    # gets a young sending domain filed as spam.
     from tickets.models import Ticket
     tickets = Ticket.objects.filter(booking_item__booking=payment.booking)
     if tickets.exists():
