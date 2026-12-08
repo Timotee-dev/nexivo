@@ -774,19 +774,19 @@
 </div>
 
 <!-- Mobile sticky checkout bar (only on phones <600px, not for upcoming events) -->
-<div class="mobile-checkout-bar" id="mobile-checkout-bar" style="display:none" {% if event.status == 'upcoming' %}data-upcoming="1"{% endif %}>
+<div class="mobile-checkout-bar" id="mobile-checkout-bar" style="display:none"
+     {% if event.status == 'upcoming' %}data-upcoming="1"{% endif %}
+     {% if not from_tier %}data-soldout="1"{% endif %}>
   <div class="mobile-checkout-bar__price">
-    <div class="mobile-checkout-bar__label">From</div>
+    <div class="mobile-checkout-bar__label">{% if from_tier %}From{% else %}Tickets{% endif %}</div>
     <div class="mobile-checkout-bar__amount" id="mobile-bar-price">
-      {% if event.ticket_types.all %}
-        {% with event.ticket_types.first as tt %}
-          {% if tt.is_free %}Free{% else %}₦{{ tt.price|floatformat:0 }}{% endif %}
-        {% endwith %}
-      {% else %}—{% endif %}
+      {% if from_tier %}
+        {% if from_tier.is_free %}Free{% else %}₦{{ from_tier.price|floatformat:0 }}{% endif %}
+      {% else %}Closed{% endif %}
     </div>
   </div>
-  <button class="btn btn--gold mobile-checkout-bar__btn" id="mobile-bar-btn">
-    Get Tickets →
+  <button class="btn btn--gold mobile-checkout-bar__btn" id="mobile-bar-btn" {% if not from_tier %}disabled{% endif %}>
+    {% if from_tier %}Get Tickets →{% else %}Sold out{% endif %}
   </button>
 </div>
 
@@ -844,11 +844,16 @@ function copyToClipboard(text) {
   const mobileBtn = document.getElementById('mobile-bar-btn');
   const mobilePrice = document.getElementById('mobile-bar-price');
 
+  // Set once the checkout panel is on screen. The bar is fixed to the bottom,
+  // so leaving it up covers the panel's own buttons and the customer has to
+  // scroll past it to continue. Its only job is to get you to the panel.
+  let panelVisible = false;
+
   function toggleBar() {
     if (!bar) return;
     // Never show the mobile bar for upcoming events (ticket sales not open)
     if (bar.dataset.upcoming) { bar.style.display = 'none'; return; }
-    if (isMobile()) {
+    if (isMobile() && !panelVisible) {
       bar.style.display = 'flex';
       document.body.style.paddingBottom = '80px';
     } else {
@@ -859,15 +864,30 @@ function copyToClipboard(text) {
   toggleBar();
   window.addEventListener('resize', toggleBar);
 
+  const aside = document.querySelector('.ev-detail-aside');
+
+  // Hide the bar while the checkout panel is in view, bring it back when the
+  // customer scrolls away from it.
+  if (aside && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      panelVisible = entries.some(e => e.isIntersecting);
+      toggleBar();
+    }, { threshold: 0.1 }).observe(aside);
+  }
+
   // Scroll down to full checkout panel when mobile bar is tapped
   if (mobileBtn) {
     mobileBtn.addEventListener('click', () => {
+      if (bar && bar.dataset.soldout) return;
       // On small phones the aside is hidden; show it temporarily
-      const aside = document.querySelector('.ev-detail-aside');
       if (aside) {
         aside.style.display = 'block';
         aside.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
+      // Hide immediately — IntersectionObserver fires after the smooth scroll
+      // finishes, which leaves the bar sitting over the panel until then.
+      panelVisible = true;
+      toggleBar();
     });
   }
 
