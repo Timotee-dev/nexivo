@@ -132,7 +132,8 @@ async function loadHostEvents() {
         <td><strong>${event.title}</strong><br><small class="text-muted">${new Date(event.start_datetime).toLocaleDateString()}</small></td>
         <td><span class="badge badge--${statusBadge(event.status)}">${statusLabel(event.status)}</span></td>
         <td>${event.tickets_sold_count}</td>
-        <td><div class="flex gap-8" style="flex-wrap:wrap">
+        <td><div class="table-actions">
+          <a href="/dashboard/events/${event.slug}/manage/" class="btn btn--outline btn--sm">✏️ Manage</a>
           ${actionBtns}
           <a href="/dashboard/events/${event.slug}/affiliates/" class="btn btn--outline btn--sm">🤝 Affiliates</a>
           <button class="btn btn--sm" style="background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.3)" onclick="deleteEvent('${event.slug}', '${safeTitle}')">Delete</button>

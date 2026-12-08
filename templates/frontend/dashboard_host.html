@@ -120,12 +120,11 @@
         </div>
       </div>
 
-      <!-- Recent events as visual rows -->
-      <div id="host-recent-events">
-        <div style="text-align:center;padding:24px;color:var(--text-mute)">Loading…</div>
-      </div>
+      <!-- The table below is the only list. There used to be a second,
+           "visual rows" container here that nothing ever filled, so it sat
+           on "Loading…" forever above a table that had already loaded. -->
 
-      <!-- Full table (hidden on small) -->
+      <!-- Full table — scrolls sideways on a phone rather than squashing -->
       <div class="table-wrap" id="host-events-table-wrap" style="margin:16px -24px -24px;border-radius:0 0 var(--radius-lg) var(--radius-lg);border-left:none;border-right:none;border-bottom:none">
         <table class="table">
           <thead>
@@ -265,8 +264,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         topList.innerHTML = stats.top_events.map(e => {
           const rev = Number(e.revenue || 0);
           const date = e.date ? new Date(e.date).toLocaleDateString('en-NG', { day:'numeric', month:'short', year:'numeric' }) : '—';
-          const statusColor = new Date(e.date) > new Date() ? 'var(--success)' : 'var(--text-mute)';
-          const statusText = new Date(e.date) > new Date() ? 'Upcoming' : 'Past';
+          // Use the event's real status. Guessing it from the date labelled a
+          // LIVE event "Upcoming", which contradicted the My Events table
+          // directly below showing the very same event as LIVE.
+          const label = { published: 'Live', upcoming: 'Upcoming', draft: 'Draft',
+                          pending_review: 'In review', suspended: 'Suspended',
+                          cancelled: 'Cancelled', completed: 'Completed' };
+          const statusText = label[e.status] || (new Date(e.date) < new Date() ? 'Past' : '—');
+          const statusColor = e.status === 'published' ? 'var(--success)' : 'var(--text-mute)';
           return `<tr>
             <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${e.title}">${e.title}</td>
             <td>${Number(e.tickets_sold || 0).toLocaleString()}</td>

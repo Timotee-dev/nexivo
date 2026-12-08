@@ -3085,3 +3085,24 @@ body {
                   text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
 .ad-card__headline { font-weight: 700; line-height: 1.3; }
 .ad-card__text { color: var(--text-mute); font-size: .8125rem; margin-top: 4px; }
+
+/* ── Dashboard tables on a phone ──────────────────────────────────────────
+   These tables were squashing every column into the screen width, so the
+   action buttons wrapped into a cluster. Give the table a floor width and
+   stop cells wrapping: the row stays one straight line and the wrapper
+   (which already has overflow-x:auto) scrolls sideways instead.           */
+.table-wrap .table { min-width: 760px; }
+.table-wrap .table th,
+.table-wrap .table td { white-space: nowrap; }
+.table-actions { display: flex; gap: 8px; flex-wrap: nowrap; align-items: center; }
+.table-actions .btn { white-space: nowrap; flex: 0 0 auto; }
+
+/* A hint that there is more to the right, on touch screens only. */
+@media (max-width: 760px) {
+  .table-wrap { -webkit-overflow-scrolling: touch; position: relative; }
+  .table-wrap::after {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px;
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--surface));
+  }
+}
