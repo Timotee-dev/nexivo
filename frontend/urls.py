@@ -8,6 +8,7 @@ from frontend.views import (
     terms_view,
     privacy_view,
     events_list,
+    upcoming_events,
     event_detail,
     event_create,
     login_view,
@@ -43,6 +44,7 @@ from frontend.views import (
     ticket_verify,
     marketer_dashboard,
     host_affiliates,
+    host_event_manage,
     affiliate_dashboard,
 )
 
@@ -52,6 +54,7 @@ urlpatterns = [
     # ── Public pages ──────────────────────────────────────────────────────
     path("",                            home,              name="home"),
     path("events/",                     events_list,       name="events_list"),
+    path("events/upcoming/",            upcoming_events,   name="upcoming_events"),
     path("events/create/",              event_create,      name="event_create"),
     path("events/<slug:slug>/",         event_detail,      name="event_detail"),
 
@@ -96,6 +99,7 @@ urlpatterns = [
     path("terms/", terms_view, name="terms"),
     path("privacy/", privacy_view, name="privacy"),
     path("checkin/verify/<str:payload>/", ticket_verify, name="ticket_verify"),
+    path("dashboard/events/<slug:slug>/manage/", host_event_manage, name="host_event_manage"),
     path("dashboard/events/<slug:slug>/affiliates/", host_affiliates, name="host_affiliates"),
     path("dashboard/marketer/", marketer_dashboard, name="marketer_dashboard"),
     path("affiliate/<uuid:affiliate_id>/", affiliate_dashboard, name="affiliate_dashboard"),

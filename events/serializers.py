@@ -1,4 +1,6 @@
 from django.db import transaction
+from django.db.models import F, Value
+from django.db.models.functions import Greatest
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -24,6 +26,11 @@ class EventGallerySerializer(serializers.ModelSerializer):
 
 class EventSponsorSerializer(serializers.ModelSerializer):
     tier_display = serializers.CharField(source="get_tier_display", read_only=True)
+    # The add-sponsor form posts multipart (there may be a logo). DRF treats a
+    # missing boolean in form data as an unchecked checkbox and sends False, so
+    # without an explicit default every sponsor was created inactive — and an
+    # inactive sponsor is filtered out of the event page, so it just vanished.
+    is_active = serializers.BooleanField(required=False, default=True)
 
     class Meta:
         model = EventSponsor
@@ -50,13 +57,37 @@ class TicketTypeSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "quantity_remaining", "created_at"]
 
     def validate(self, attrs):
-        if attrs.get("price", 0) == 0:
+        # Fall back to the saved values on a partial update. Reading
+        # attrs.get("price", 0) meant any PATCH that did not include a price —
+        # closing sales on a tier, say — saw 0 and flipped a paid tier to free,
+        # which also let the event past the bank-account check on publish.
+        price = attrs.get("price", getattr(self.instance, "price", 0))
+        if price == 0:
             attrs["is_free"] = True
-        sales_start = attrs.get("sales_start")
-        sales_end = attrs.get("sales_end")
+        sales_start = attrs.get("sales_start", getattr(self.instance, "sales_start", None))
+        sales_end = attrs.get("sales_end", getattr(self.instance, "sales_end", None))
         if sales_start and sales_end and sales_end <= sales_start:
             raise serializers.ValidationError({"sales_end": "Must be after sales start."})
         return attrs
+
+    def update(self, instance, validated_data):
+        new_total = validated_data.get("quantity_total")
+        delta = 0
+        if new_total is not None and int(new_total) != instance.quantity_total:
+            delta = int(new_total) - instance.quantity_total
+        instance = super().update(instance, validated_data)
+        if delta:
+            # quantity_remaining is read-only, so raising the total has to
+            # release the difference explicitly — otherwise a host adds 50
+            # tickets and none of them become buyable. F() rather than a
+            # read-modify-write so a sale landing at the same moment survives;
+            # Greatest keeps it from going negative when the total is cut
+            # below what has already sold.
+            TicketType.objects.filter(pk=instance.pk).update(
+                quantity_remaining=Greatest(F("quantity_remaining") + delta, Value(0))
+            )
+            instance.refresh_from_db(fields=["quantity_remaining"])
+        return instance
 
 
 class EventListSerializer(serializers.ModelSerializer):
@@ -68,11 +99,6 @@ class EventListSerializer(serializers.ModelSerializer):
     is_upcoming = serializers.BooleanField(read_only=True)
     is_sold_out = serializers.BooleanField(read_only=True)
     distance_km = serializers.FloatField(read_only=True, required=False)
-
-    def get_sponsors(self, obj):
-        """Active sponsors only — a host deactivating one should hide it."""
-        qs = obj.sponsors.filter(is_active=True)
-        return EventSponsorSerializer(qs, many=True, context=self.context).data
 
     class Meta:
         model = Event
@@ -130,6 +156,11 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "favorite_count", "average_rating", "review_count",
             "published_at", "created_at", "updated_at",
         ]
+
+    def get_sponsors(self, obj):
+        """Active sponsors only — a host deactivating one should hide it."""
+        qs = obj.sponsors.filter(is_active=True)
+        return EventSponsorSerializer(qs, many=True, context=self.context).data
 
     def get_is_favorited(self, obj):
         request = self.context.get("request")
