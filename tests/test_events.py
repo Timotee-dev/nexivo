@@ -45,7 +45,11 @@ def auth_client(user):
 
 class EventListTest(TestCase):
     def setUp(self):
-        self.cat = Category.objects.create(name="Tech")
+        # 0004_seed_categories already seeds slug "tech", so creating it again
+        # trips the unique constraint.
+        self.cat, _ = Category.objects.get_or_create(
+            slug="tech", defaults={"name": "Tech & Innovation"}
+        )
         self.host = make_verified_host()
         self.event = make_event(self.host, title="Lagos Tech Summit", category=self.cat, city="Lagos")
         TicketType.objects.create(event=self.event, name="General", price=0, quantity_total=100, quantity_remaining=100)
@@ -108,12 +112,19 @@ class EventCRUDTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["status"], "published")
 
-    def test_cannot_publish_without_ticket(self):
+    def test_publish_with_no_ticket_tiers_is_allowed(self):
+        # Publishing is deliberately one click with no gate. A host who
+        # publishes before adding tiers gets a live page with nothing to buy
+        # and can add tiers from the manage page; we do not block them here.
         event = make_event(self.host, status=Event.Status.DRAFT)
         resp = self.client.post(f"/api/v1/events/{event.slug}/publish/")
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.status_code, 200)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.PUBLISHED)
 
-    def test_unverified_host_cannot_create_paid_tickets(self):
+    def test_host_without_bank_account_can_draft_paid_event(self):
+        # Building the event is not gated — only taking money is. The bank
+        # account is demanded at publish, which is the point where it matters.
         unverified = User.objects.create_user(email="unv@nexivo.test", password="pass", username="unv", role=User.Role.HOST)
         HostProfile.objects.create(user=unverified)
         c = auth_client(unverified)
@@ -124,7 +135,21 @@ class EventCRUDTest(TestCase):
             "end_datetime": (timezone.now() + datetime.timedelta(days=5, hours=2)).isoformat(),
             "ticket_types": [{"name": "VIP", "price": "5000", "quantity_total": 50}],
         }, format="json")
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 201)
+
+    def test_host_without_bank_account_cannot_publish_paid_event(self):
+        """The protection that actually matters: no subaccount, no selling."""
+        unverified = User.objects.create_user(email="unv3@nexivo.test", password="pass", username="unv3", role=User.Role.HOST)
+        HostProfile.objects.create(user=unverified)
+        event = make_event(unverified, status=Event.Status.DRAFT)
+        TicketType.objects.create(
+            event=event, name="VIP", price=5000, is_free=False,
+            quantity_total=50, quantity_remaining=50,
+        )
+        resp = auth_client(unverified).post(f"/api/v1/events/{event.slug}/publish/")
+        self.assertEqual(resp.status_code, 400)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.DRAFT)
 
     def test_unverified_host_can_create_free_event(self):
         unverified = User.objects.create_user(email="unv2@nexivo.test", password="pass", username="unv2", role=User.Role.HOST)
@@ -171,3 +196,168 @@ class NearbyEventsTest(TestCase):
     def test_nearby_missing_params(self):
         resp = self.client.get("/api/v1/events/nearby/")
         self.assertEqual(resp.status_code, 400)
+
+
+class TicketTypeUpdateTest(TestCase):
+    """
+    Regression tests for the host manage page, which PATCHes tiers directly.
+    Both of these were live bugs.
+    """
+
+    def setUp(self):
+        self.host = make_verified_host()
+        self.event = make_event(self.host, status=Event.Status.PUBLISHED)
+        self.tier = TicketType.objects.create(
+            event=self.event, name="Regular", price=3500, is_free=False,
+            quantity_total=100, quantity_remaining=71,
+        )
+        self.client = auth_client(self.host)
+
+    def test_closing_sales_does_not_turn_a_paid_tier_free(self):
+        """
+        validate() read attrs.get("price", 0), so a PATCH that did not include
+        a price saw 0 and flipped is_free to True — which also let the event
+        past the bank-account check on publish.
+        """
+        resp = self.client.patch(
+            f"/api/v1/events/ticket-types/{self.tier.id}/",
+            {"is_active": False}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.tier.refresh_from_db()
+        self.assertFalse(self.tier.is_active)
+        self.assertFalse(self.tier.is_free)
+        self.assertEqual(self.tier.price, 3500)
+
+    def test_setting_price_to_zero_still_marks_free(self):
+        resp = self.client.patch(
+            f"/api/v1/events/ticket-types/{self.tier.id}/",
+            {"price": "0"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.tier.refresh_from_db()
+        self.assertTrue(self.tier.is_free)
+
+    def test_raising_quantity_total_releases_the_difference(self):
+        """quantity_remaining is read-only, so the delta has to be applied."""
+        resp = self.client.patch(
+            f"/api/v1/events/ticket-types/{self.tier.id}/",
+            {"quantity_total": 150}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.tier.refresh_from_db()
+        self.assertEqual(self.tier.quantity_total, 150)
+        self.assertEqual(self.tier.quantity_remaining, 121)  # 71 + 50
+
+    def test_lowering_quantity_total_never_goes_negative(self):
+        resp = self.client.patch(
+            f"/api/v1/events/ticket-types/{self.tier.id}/",
+            {"quantity_total": 5}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.tier.refresh_from_db()
+        self.assertEqual(self.tier.quantity_remaining, 0)
+
+    def test_sold_count_survives_a_quantity_change(self):
+        before = self.tier.quantity_total - self.tier.quantity_remaining
+        self.client.patch(
+            f"/api/v1/events/ticket-types/{self.tier.id}/",
+            {"quantity_total": 120}, format="json",
+        )
+        self.tier.refresh_from_db()
+        after = self.tier.quantity_total - self.tier.quantity_remaining
+        self.assertEqual(before, after)
+
+    def test_another_host_cannot_touch_the_tier(self):
+        intruder = User.objects.create_user(
+            email="intruder@nexivo.test", password="pass",
+            username="intruder", role=User.Role.HOST,
+        )
+        HostProfile.objects.create(user=intruder)
+        resp = auth_client(intruder).patch(
+            f"/api/v1/events/ticket-types/{self.tier.id}/",
+            {"price": "1"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.tier.refresh_from_db()
+        self.assertEqual(self.tier.price, 3500)
+
+
+class EventDetailSerializerSponsorsTest(TestCase):
+    """
+    get_sponsors was defined on EventListSerializer, which has no sponsors
+    field, while EventDetailSerializer declared the field with no method — so
+    event detail, event create and publish all returned 500.
+    """
+
+    def setUp(self):
+        self.host = make_verified_host()
+        self.event = make_event(self.host, status=Event.Status.PUBLISHED)
+
+    def test_event_detail_api_does_not_500(self):
+        resp = self.client.get(f"/api/v1/events/{self.event.slug}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("sponsors", resp.data)
+        self.assertEqual(resp.data["sponsors"], [])
+
+    def test_inactive_sponsors_are_hidden(self):
+        from events.models import EventSponsor
+        EventSponsor.objects.create(event=self.event, name="Shown", is_active=True)
+        EventSponsor.objects.create(event=self.event, name="Hidden", is_active=False)
+        resp = self.client.get(f"/api/v1/events/{self.event.slug}/")
+        names = [s["name"] for s in resp.data["sponsors"]]
+        self.assertEqual(names, ["Shown"])
+
+    def test_publish_does_not_500(self):
+        event = make_event(self.host, title="Draft One", status=Event.Status.DRAFT)
+        resp = auth_client(self.host).post(f"/api/v1/events/{event.slug}/publish/")
+        self.assertEqual(resp.status_code, 200)
+
+
+class EventSponsorCreateTest(TestCase):
+    """The add-sponsor form posts multipart; DRF turns a missing boolean into
+    False there, which silently created every sponsor inactive (= invisible)."""
+
+    def setUp(self):
+        self.host = make_verified_host()
+        self.event = make_event(self.host, status=Event.Status.PUBLISHED)
+        self.client = auth_client(self.host)
+
+    def test_multipart_sponsor_is_active_by_default(self):
+        resp = self.client.post(
+            f"/api/v1/events/{self.event.slug}/sponsors/",
+            {"name": "Eunice Wears", "tier": "major"},
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertTrue(resp.data["is_active"])
+
+    def test_multipart_sponsor_shows_on_the_event(self):
+        self.client.post(
+            f"/api/v1/events/{self.event.slug}/sponsors/",
+            {"name": "Eunice Wears", "tier": "major"},
+            format="multipart",
+        )
+        resp = self.client.get(f"/api/v1/events/{self.event.slug}/")
+        self.assertEqual([s["name"] for s in resp.data["sponsors"]], ["Eunice Wears"])
+
+    def test_sponsor_can_still_be_created_inactive_on_purpose(self):
+        resp = self.client.post(
+            f"/api/v1/events/{self.event.slug}/sponsors/",
+            {"name": "Hidden", "tier": "partner", "is_active": False},
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertFalse(resp.data["is_active"])
+
+    def test_another_host_cannot_add_a_sponsor(self):
+        intruder = User.objects.create_user(
+            email="sp-intruder@nexivo.test", password="pass",
+            username="spintruder", role=User.Role.HOST,
+        )
+        HostProfile.objects.create(user=intruder)
+        resp = auth_client(intruder).post(
+            f"/api/v1/events/{self.event.slug}/sponsors/",
+            {"name": "Not mine", "tier": "partner"}, format="multipart",
+        )
+        self.assertEqual(resp.status_code, 403)

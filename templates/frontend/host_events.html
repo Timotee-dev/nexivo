@@ -81,9 +81,10 @@ document.addEventListener('DOMContentLoaded', () => {
           <td><span class="badge badge--${statusBadge(e.status)}">${e.status}</span></td>
           <td>${e.tickets_sold_count}</td>
           <td>
-            <div class="flex gap-8">
+            <div class="flex gap-8" style="flex-wrap:wrap">
+              <a href="/dashboard/events/${e.slug}/manage/" class="btn btn--outline btn--sm">Manage</a>
               <a href="/events/${e.slug}/" class="btn btn--ghost btn--sm" target="_blank">View</a>
-              ${e.status === 'draft'
+              ${['draft','pending_review','upcoming'].includes(e.status)
                 ? `<button class="btn btn--gold btn--sm" onclick="publishEvent('${e.slug}', this)">Publish</button>`
                 : `<a href="/api/v1/analytics/event/${e.id}/export/csv/" class="btn btn--outline btn--sm" download>Export CSV</a>`}
               <a href="/dashboard/scanner/?event=${e.id}" class="btn btn--outline btn--sm">Scan</a>

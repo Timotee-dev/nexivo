@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}Manage Event{% endblock %}
+{% block content %}
+<style>
+  .mg-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 20px; }
+  .mg-section__head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  .mg-section__title { font-size: 1.0625rem; font-weight: 700; }
+  .mg-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap:14px; }
+  .mg-tier { border:1px solid var(--border); border-radius: var(--radius-lg); padding:16px; background: var(--surface-2); }
+  .mg-tier--off { opacity:.62; }
+  .mg-tier__top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .mg-pill { font-size:.6875rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .mg-pill--on  { background: rgba(31,122,82,.14); color: var(--success); }
+  .mg-pill--off { background: rgba(192,57,43,.12); color: var(--error); }
+  .mg-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .mg-bar { height:6px; border-radius:99px; background: var(--surface-3); overflow:hidden; margin-top:10px; }
+  .mg-bar span { display:block; height:100%; background: var(--gold); }
+  .mg-actions { display:flex; flex-direction:column; align-items:flex-start; gap:10px; margin-top:14px; }
+  .mg-actions__main { width:100%; }
+  .mg-actions__edits { display:flex; align-items:center; gap:8px; }
+  .mg-link { background:none; border:0; padding:0; font:inherit; font-size:.8125rem; color: var(--text-mute); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .mg-link:hover { color: var(--gold); }
+  .mg-dot { color: var(--text-mute); opacity:.5; }
+  .mg-label { font-size:.6875rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color: var(--text-mute); margin-bottom:6px; display:block; }
+  .mg-input { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background: var(--surface-2); color: var(--text); font-size:.9375rem; font-family:inherit; }
+  .mg-input:focus { outline:none; border-color: var(--gold); }
+</style>
+
+<div class="dashboard">
+  {% include "frontend/_host_sidebar.html" with active="events" %}
+  <main class="dashboard__main">
+
+    <a href="/dashboard/events/" class="text-muted" style="font-size:.875rem;text-decoration:none">&larr; All events</a>
+
+    <div class="flex-between" style="margin:10px 0 26px;gap:12px;flex-wrap:wrap">
+      <div style="min-width:0">
+        <h1 class="font-display" style="font-size:1.75rem" id="ev-title">Loading…</h1>
+        <p class="text-muted" id="ev-sub">&nbsp;</p>
+      </div>
+      <div class="mg-row">
+        <a id="ev-view" href="#" target="_blank" class="btn btn--ghost btn--sm">Preview</a>
+        <button id="ev-publish" class="btn btn--gold btn--sm" style="display:none">🚀 Publish Event</button>
+      </div>
+    </div>
+
+    <!-- ── Ticket tiers ───────────────────────────────────────────── -->
+    <div class="mg-section">
+      <div class="mg-section__head">
+        <div>
+          <div class="mg-section__title">Ticket tiers</div>
+          <p class="text-muted" style="font-size:.8125rem;margin-top:3px">Close a tier to stop it selling. People who already bought keep their tickets.</p>
+        </div>
+        <button class="btn btn--outline btn--sm" id="tier-add-btn">+ Add tier</button>
+      </div>
+      <div id="tier-list" class="mg-grid"><div class="spinner" style="margin:20px auto"></div></div>
+
+      <form id="tier-form" style="display:none;margin-top:18px;border-top:1px solid var(--border);padding-top:18px">
+        <div class="mg-grid">
+          <div><label class="mg-label" for="tf-name">Tier name</label><input class="mg-input" id="tf-name" required placeholder="e.g. Late bird"></div>
+          <div><label class="mg-label" for="tf-price">Price (₦)</label><input class="mg-input" id="tf-price" type="number" min="0" step="50" value="0" required></div>
+          <div><label class="mg-label" for="tf-qty">How many</label><input class="mg-input" id="tf-qty" type="number" min="1" value="100" required></div>
+          <div><label class="mg-label" for="tf-max">Max per order</label><input class="mg-input" id="tf-max" type="number" min="1" value="10"></div>
+        </div>
+        <div class="mg-row" style="margin-top:14px">
+          <button class="btn btn--gold btn--sm" type="submit">Create tier</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="tier-cancel">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ── Sponsors ───────────────────────────────────────────────── -->
+    <div class="mg-section">
+      <div class="mg-section__head">
+        <div>
+          <div class="mg-section__title">Sponsors</div>
+          <p class="text-muted" style="font-size:.8125rem;margin-top:3px">Credit the businesses backing this event. They show on the event page.</p>
+        </div>
+        <button class="btn btn--outline btn--sm" id="sp-add-btn">+ Add sponsor</button>
+      </div>
+      <div id="sp-list" class="mg-grid"><div class="spinner" style="margin:20px auto"></div></div>
+
+      <form id="sp-form" style="display:none;margin-top:18px;border-top:1px solid var(--border);padding-top:18px">
+        <div class="mg-grid">
+          <div><label class="mg-label" for="sf-name">Sponsor name</label><input class="mg-input" id="sf-name" required placeholder="e.g. Eunice Wears"></div>
+          <div>
+            <label class="mg-label" for="sf-tier">Tier</label>
+            <select class="mg-input" id="sf-tier">
+              <option value="headline">Headline Sponsor</option>
+              <option value="major">Major Sponsor</option>
+              <option value="supporting">Supporting Sponsor</option>
+              <option value="partner" selected>Partner</option>
+            </select>
+          </div>
+          <div><label class="mg-label" for="sf-url">Website (optional)</label><input class="mg-input" id="sf-url" type="url" placeholder="https://"></div>
+          <div><label class="mg-label" for="sf-blurb">One line (optional)</label><input class="mg-input" id="sf-blurb" maxlength="200" placeholder="What they do"></div>
+        </div>
+        <div style="margin-top:14px"><label class="mg-label" for="sf-logo">Logo (optional)</label><input class="mg-input" id="sf-logo" type="file" accept="image/*"></div>
+        <div class="mg-row" style="margin-top:14px">
+          <button class="btn btn--gold btn--sm" type="submit">Add sponsor</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="sp-cancel">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ── Event details ──────────────────────────────────────────── -->
+    <div class="mg-section">
+      <div class="mg-section__head"><div class="mg-section__title">Event details</div></div>
+      <form id="ev-form">
+        <div style="margin-bottom:14px"><label class="mg-label" for="ef-title">Title</label><input class="mg-input" id="ef-title" required></div>
+        <div style="margin-bottom:14px"><label class="mg-label" for="ef-desc">Description</label><textarea class="mg-input" id="ef-desc" rows="5"></textarea></div>
+        <div class="mg-grid">
+          <div><label class="mg-label" for="ef-venue">Venue name</label><input class="mg-input" id="ef-venue"></div>
+          <div><label class="mg-label" for="ef-address">Address</label><input class="mg-input" id="ef-address"></div>
+          <div><label class="mg-label" for="ef-city">City</label><input class="mg-input" id="ef-city"></div>
+          <div><label class="mg-label" for="ef-start">Starts</label><input class="mg-input" id="ef-start" type="datetime-local"></div>
+          <div><label class="mg-label" for="ef-end">Ends</label><input class="mg-input" id="ef-end" type="datetime-local"></div>
+        </div>
+        <div class="mg-row" style="margin-top:16px">
+          <button class="btn btn--gold btn--sm" type="submit">Save changes</button>
+          <span class="text-muted" style="font-size:.8125rem" id="ef-saved"></span>
+        </div>
+      </form>
+    </div>
+
+  </main>
+</div>
+
+<script src="/static/js/dashboard.js"></script>
+<script>
+const SLUG = "{{ slug|escapejs }}";
+let EVENT = null;
+
+const naira = n => '₦' + Number(n || 0).toLocaleString();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+/* ── Load ─────────────────────────────────────────────────────────── */
+async function load() {
+  EVENT = await Api.get(`/events/${SLUG}/`);
+
+  // Writes are owner-checked by the API; this is so a non-owner sees a clear
+  // message instead of a page of forms that 403 on every click.
+  const me = Auth.getUser();
+  const mine = me && EVENT.host && (String(EVENT.host.id) === String(me.id) || me.role === 'super_admin');
+  if (!mine) {
+    document.getElementById('ev-title').textContent = EVENT.title;
+    document.getElementById('ev-sub').textContent = 'You can only manage events you created.';
+    document.getElementById('ev-view').href = `/events/${SLUG}/`;
+    document.querySelectorAll('.mg-section').forEach(el => el.remove());
+    return;
+  }
+
+  document.getElementById('ev-title').textContent = EVENT.title;
+  document.getElementById('ev-sub').textContent =
+    `${(EVENT.status || '').replace('_',' ')} · ${EVENT.total_tickets_remaining ?? 0} tickets left`;
+  document.getElementById('ev-view').href = `/events/${SLUG}/`;
+
+  const pub = document.getElementById('ev-publish');
+  pub.style.display = ['draft','pending_review','upcoming'].includes(EVENT.status) ? '' : 'none';
+
+  document.getElementById('ef-title').value   = EVENT.title || '';
+  document.getElementById('ef-desc').value    = EVENT.description || '';
+  document.getElementById('ef-venue').value   = EVENT.venue_name || '';
+  document.getElementById('ef-address').value = EVENT.address || '';
+  document.getElementById('ef-city').value    = EVENT.city || '';
+  document.getElementById('ef-start').value   = toLocalInput(EVENT.start_datetime);
+  document.getElementById('ef-end').value      = toLocalInput(EVENT.end_datetime);
+
+  renderTiers(EVENT.ticket_types || []);
+  renderSponsors(EVENT.sponsors || []);
+}
+
+/* ── Ticket tiers ─────────────────────────────────────────────────── */
+function renderTiers(tiers) {
+  const box = document.getElementById('tier-list');
+  if (!tiers.length) {
+    box.innerHTML = '<p class="text-muted" style="font-size:.875rem">No tiers yet. Add one so people can buy.</p>';
+    return;
+  }
+  box.innerHTML = tiers.map(t => {
+    const total = Number(t.quantity_total || 0);
+    const left  = Number(t.quantity_remaining || 0);
+    const sold  = Math.max(total - left, 0);
+    const pct   = total ? Math.round(sold / total * 100) : 0;
+    return `
+      <div class="mg-tier ${t.is_active ? '' : 'mg-tier--off'}">
+        <div class="mg-tier__top">
+          <div style="min-width:0">
+            <div style="font-weight:700">${esc(t.name)}</div>
+            <div style="font-size:1.25rem;font-weight:800;margin-top:2px">${t.is_free ? 'Free' : naira(t.price)}</div>
+          </div>
+          <span class="mg-pill ${t.is_active ? 'mg-pill--on' : 'mg-pill--off'}">${t.is_active ? 'On sale' : 'Closed'}</span>
+        </div>
+        <div class="text-muted" style="font-size:.8125rem">${sold} sold · ${left} left of ${total}</div>
+        <div class="mg-bar"><span style="width:${pct}%"></span></div>
+        <div class="mg-actions">
+          <button class="btn btn--${t.is_active ? 'outline' : 'gold'} btn--sm mg-actions__main" data-toggle="${t.id}" data-active="${t.is_active}">
+            ${t.is_active ? 'Close sales' : 'Reopen sales'}
+          </button>
+          <div class="mg-actions__edits">
+            <button class="mg-link" data-price="${t.id}" data-current="${t.price}">Edit price</button>
+            <span class="mg-dot">·</span>
+            <button class="mg-link" data-qty="${t.id}" data-current="${total}">Edit quantity</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+document.getElementById('tier-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+
+  if (btn.dataset.toggle) {
+    const turningOff = btn.dataset.active === 'true';
+    btn.disabled = true;
+    try {
+      await Api.patch(`/events/ticket-types/${btn.dataset.toggle}/`, { is_active: !turningOff });
+      Toast.success(turningOff ? 'Tier closed — it is no longer on sale.' : 'Tier reopened.');
+      await load();
+    } catch (err) { Toast.error(err?.detail || 'Could not update that tier.'); btn.disabled = false; }
+    return;
+  }
+
+  if (btn.dataset.price) {
+    const v = window.prompt('New price in naira:', btn.dataset.current);
+    if (v === null) return;
+    try {
+      await Api.patch(`/events/ticket-types/${btn.dataset.price}/`, { price: v, is_free: Number(v) === 0 });
+      Toast.success('Price updated.'); await load();
+    } catch (err) { Toast.error(err?.detail || 'Could not update the price.'); }
+    return;
+  }
+
+  if (btn.dataset.qty) {
+    const v = window.prompt('Total number of tickets for this tier:', btn.dataset.current);
+    if (v === null) return;
+    try {
+      await Api.patch(`/events/ticket-types/${btn.dataset.qty}/`, { quantity_total: v });
+      Toast.success('Quantity updated.'); await load();
+    } catch (err) { Toast.error(err?.detail || 'Could not update the quantity.'); }
+  }
+});
+
+document.getElementById('tier-add-btn').addEventListener('click', () => {
+  document.getElementById('tier-form').style.display = '';
+  document.getElementById('tf-name').focus();
+});
+document.getElementById('tier-cancel').addEventListener('click', () => {
+  document.getElementById('tier-form').style.display = 'none';
+});
+document.getElementById('tier-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const price = Number(document.getElementById('tf-price').value || 0);
+  try {
+    await Api.post(`/events/${SLUG}/ticket-types/`, {
+      name: document.getElementById('tf-name').value.trim(),
+      price, is_free: price === 0,
+      quantity_total: Number(document.getElementById('tf-qty').value),
+      max_per_order: Number(document.getElementById('tf-max').value || 10),
+    });
+    Toast.success('Tier created.');
+    e.target.reset();
+    document.getElementById('tier-form').style.display = 'none';
+    await load();
+  } catch (err) { Toast.error(err?.detail || 'Could not create that tier.'); }
+});
+
+/* ── Sponsors ─────────────────────────────────────────────────────── */
+function renderSponsors(list) {
+  const box = document.getElementById('sp-list');
+  if (!list.length) {
+    box.innerHTML = '<p class="text-muted" style="font-size:.875rem">No sponsors yet.</p>';
+    return;
+  }
+  box.innerHTML = list.map(s => `
+    <div class="mg-tier">
+      <div class="mg-row" style="gap:12px;align-items:flex-start">
+        ${s.logo
+          ? `<img src="${esc(s.logo)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0">`
+          : `<div style="width:44px;height:44px;border-radius:10px;background:var(--gold-subtle);color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${esc((s.name||'?')[0]).toUpperCase()}</div>`}
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700">${esc(s.name)}</div>
+          <div style="font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin-top:2px">${esc(s.tier_display || '')}</div>
+          ${s.blurb ? `<div class="text-muted" style="font-size:.78rem;margin-top:3px">${esc(s.blurb)}</div>` : ''}
+        </div>
+      </div>
+      <div class="mg-row" style="margin-top:12px">
+        <button class="btn btn--ghost btn--sm" data-sp-del="${s.id}" data-sp-name="${esc(s.name)}">Remove</button>
+      </div>
+    </div>`).join('');
+}
+
+document.getElementById('sp-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-sp-del]');
+  if (!btn) return;
+  if (!window.confirm(`Remove ${btn.dataset.spName} from this event?`)) return;
+  try {
+    await Api.delete(`/events/sponsors/${btn.dataset.spDel}/`);
+    Toast.success('Sponsor removed.'); await load();
+  } catch (err) { Toast.error(err?.detail || 'Could not remove that sponsor.'); }
+});
+
+document.getElementById('sp-add-btn').addEventListener('click', () => {
+  document.getElementById('sp-form').style.display = '';
+  document.getElementById('sf-name').focus();
+});
+document.getElementById('sp-cancel').addEventListener('click', () => {
+  document.getElementById('sp-form').style.display = 'none';
+});
+document.getElementById('sp-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  // Multipart, because a logo may come with it — Api sends JSON only.
+  const fd = new FormData();
+  fd.append('name', document.getElementById('sf-name').value.trim());
+  fd.append('tier', document.getElementById('sf-tier').value);
+  const url = document.getElementById('sf-url').value.trim();
+  const blurb = document.getElementById('sf-blurb').value.trim();
+  if (url) fd.append('website_url', url);
+  if (blurb) fd.append('blurb', blurb);
+  const logo = document.getElementById('sf-logo').files[0];
+  if (logo) fd.append('logo', logo);
+
+  const token = localStorage.getItem('nexivo_access');
+  try {
+    const res = await fetch(`/api/v1/events/${SLUG}/sponsors/`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: fd,
+    });
+    if (res.status === 401) throw { detail: 'Your session expired — refresh the page and try again.' };
+    if (!res.ok) throw await res.json().catch(() => ({ detail: 'Could not add that sponsor.' }));
+    Toast.success('Sponsor added.');
+    e.target.reset();
+    document.getElementById('sp-form').style.display = 'none';
+    await load();
+  } catch (err) { Toast.error(err?.detail || 'Could not add that sponsor.'); }
+});
+
+/* ── Event details ────────────────────────────────────────────────── */
+document.getElementById('ev-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    title: document.getElementById('ef-title').value.trim(),
+    description: document.getElementById('ef-desc').value,
+    venue_name: document.getElementById('ef-venue').value.trim(),
+    address: document.getElementById('ef-address').value.trim(),
+    city: document.getElementById('ef-city').value.trim(),
+  };
+  const s = document.getElementById('ef-start').value;
+  const en = document.getElementById('ef-end').value;
+  if (s)  body.start_datetime = new Date(s).toISOString();
+  if (en) body.end_datetime   = new Date(en).toISOString();
+
+  try {
+    await Api.patch(`/events/${SLUG}/`, body);
+    document.getElementById('ef-saved').textContent = 'Saved.';
+    setTimeout(() => { document.getElementById('ef-saved').textContent = ''; }, 2500);
+    Toast.success('Event updated.');
+    await load();
+  } catch (err) { Toast.error(err?.detail || 'Could not save those changes.'); }
+});
+
+/* ── Publish ──────────────────────────────────────────────────────── */
+document.getElementById('ev-publish').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true; btn.textContent = 'Publishing…';
+  try {
+    await Api.post(`/events/${SLUG}/publish/`);
+    Toast.success('🚀 Live. Ticket sales are open.');
+    await load();
+  } catch (err) {
+    Toast.error(err?.detail || 'Could not publish.');
+    btn.disabled = false; btn.textContent = '🚀 Publish Event';
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  Auth.requireAuth();
+  try { await load(); }
+  catch (err) { Toast.error(err?.detail || 'Could not load this event.'); }
+});
+</script>
+{% endblock %}

@@ -31,14 +31,31 @@ def events_list(request):
 
 
 def event_detail(request, slug):
+    # Allow both PUBLISHED and UPCOMING events to be viewed (upcoming shows info, not ticket purchase)
     event = get_object_or_404(
         Event.objects.select_related("host", "category")
         .prefetch_related("ticket_types", "gallery_images", "reviews__customer"),
         slug=slug,
-        status=Event.Status.PUBLISHED,
+        status__in=[Event.Status.PUBLISHED, Event.Status.UPCOMING],
     )
     Event.objects.filter(pk=event.pk).update(view_count=F("view_count") + 1)
     return render(request, "frontend/event_detail.html", {"event": event})
+
+
+def upcoming_events(request):
+    """Page showing all UPCOMING events — announced but ticket sales not yet open."""
+    from django.utils import timezone
+    events = (
+        Event.objects.filter(status=Event.Status.UPCOMING, end_datetime__gte=timezone.now())
+        .select_related("host", "category")
+        .prefetch_related("ticket_types")
+        .order_by("start_datetime")
+    )
+    categories = Category.objects.filter(is_active=True).order_by("display_order")
+    return render(request, "frontend/upcoming_events.html", {
+        "events": events,
+        "categories": categories,
+    })
 
 
 def event_create(request):
@@ -267,6 +284,21 @@ def host_affiliates(request, slug):
 
 def host_affiliates(request, slug):
     return render(request, 'frontend/host_affiliates.html', {'event_slug': slug})
+
+
+def host_event_manage(request, slug):
+    """
+    Host manages one of their own events: details, ticket tiers, sponsors,
+    publish.
+
+    No request.user check here: login on this site is JWT in localStorage,
+    not a Django session, so request.user is always anonymous on these pages.
+    The template calls Auth.requireAuth() and checks ownership client-side,
+    and every write goes to the API, which enforces ownership server-side.
+    Only the slug is passed through — nothing private is rendered.
+    """
+    event = get_object_or_404(Event.objects.only("slug"), slug=slug)
+    return render(request, "frontend/host_event_manage.html", {"slug": event.slug})
 
 def affiliate_dashboard(request, affiliate_id):
     """Public affiliate dashboard — no login needed."""
