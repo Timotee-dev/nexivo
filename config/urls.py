@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/v1/analytics/",     include("analytics.urls")),
     path("api/v1/marketers/",     include("marketers.urls")),
     path("api/v1/affiliates/",    include("affiliates.urls")),
+    path("api/v1/ads/",           include("ads.urls")),
 
     # ── API docs ───────────────────────────────────────────────────────────
     path("api/v1/schema/", SpectacularAPIView.as_view(),         name="schema"),

@@ -3069,3 +3069,19 @@ body {
   }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* ── Sponsored slots ──────────────────────────────────────────────────── */
+.ad-slot { margin: 48px auto; max-width: 1200px; padding: 0 20px; }
+.ad-slot__label { font-size: .6875rem; font-weight: 700; letter-spacing: .1em;
+                  text-transform: uppercase; color: var(--text-mute); margin-bottom: 12px; }
+.ad-slot__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.ad-card { display: block; background: var(--surface); border: 1px solid var(--border);
+           border-radius: var(--radius-lg); overflow: hidden; text-decoration: none;
+           color: inherit; transition: border-color .18s ease, transform .18s ease; }
+.ad-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+.ad-card__img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--surface-2); }
+.ad-card__body { padding: 14px 16px 16px; }
+.ad-card__brand { font-size: .6875rem; font-weight: 700; letter-spacing: .06em;
+                  text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+.ad-card__headline { font-weight: 700; line-height: 1.3; }
+.ad-card__text { color: var(--text-mute); font-size: .8125rem; margin-top: 4px; }

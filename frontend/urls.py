@@ -46,6 +46,8 @@ from frontend.views import (
     host_affiliates,
     host_event_manage,
     affiliate_dashboard,
+    advertise,
+    advertise_callback,
 )
 
 app_name = "frontend"
@@ -99,6 +101,8 @@ urlpatterns = [
     path("terms/", terms_view, name="terms"),
     path("privacy/", privacy_view, name="privacy"),
     path("checkin/verify/<str:payload>/", ticket_verify, name="ticket_verify"),
+    path("advertise/", advertise, name="advertise"),
+    path("advertise/callback/", advertise_callback, name="advertise_callback"),
     path("dashboard/events/<slug:slug>/manage/", host_event_manage, name="host_event_manage"),
     path("dashboard/events/<slug:slug>/affiliates/", host_affiliates, name="host_affiliates"),
     path("dashboard/marketer/", marketer_dashboard, name="marketer_dashboard"),
