@@ -48,7 +48,7 @@ def host_dashboard(host):
             )
         )
         .order_by(F("revenue").desc(nulls_last=True))[:5]
-        .values("id", "title", "tickets_sold_count", "revenue", "average_rating", "start_datetime")
+        .values("id", "title", "status", "tickets_sold_count", "revenue", "average_rating", "start_datetime")
     )
 
     tickets_by_type = list(
@@ -89,6 +89,7 @@ def host_dashboard(host):
             {
                 "id": str(e["id"]),
                 "title": e["title"],
+                "status": e["status"],
                 "tickets_sold": e["tickets_sold_count"],
                 "revenue": str(e["revenue"] or 0),
                 "rating": str(e["average_rating"]),
