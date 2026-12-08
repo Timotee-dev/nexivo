@@ -774,6 +774,8 @@
 </div>
 
 <!-- Mobile sticky checkout bar (only on phones <600px, not for upcoming events) -->
+{% include "frontend/_ad_slot.html" with placement="events" %}
+
 <div class="mobile-checkout-bar" id="mobile-checkout-bar" style="display:none"
      {% if event.status == 'upcoming' %}data-upcoming="1"{% endif %}
      {% if not from_tier %}data-soldout="1"{% endif %}>

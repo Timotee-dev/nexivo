@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Confirming your payment{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:0 auto;padding:80px 20px;text-align:center" id="adv-cb">
+  <div class="spinner" style="margin:0 auto 24px"></div>
+  <h1 class="font-display" style="font-size:1.6rem;margin-bottom:10px" id="cb-title">Confirming your payment…</h1>
+  <p class="text-muted" id="cb-msg">This takes a few seconds. Please don't close this page.</p>
+</div>
+
+<script>
+/* Landing here is not proof of payment — the server asks Paystack directly.
+   We only pass along the reference so it knows what to check. */
+const params = new URLSearchParams(location.search);
+const reference = params.get('reference') || params.get('trxref') || sessionStorage.getItem('nexivo_ad_ref');
+
+const title = document.getElementById('cb-title');
+const msg = document.getElementById('cb-msg');
+const box = document.getElementById('adv-cb');
+
+function done(heading, body, ok) {
+  box.querySelector('.spinner')?.remove();
+  title.textContent = heading;
+  msg.textContent = body;
+  const a = document.createElement('a');
+  a.href = '/';
+  a.className = ok ? 'btn btn--gold' : 'btn btn--outline';
+  a.textContent = 'Back to Nexivo';
+  a.style.marginTop = '24px';
+  a.style.display = 'inline-block';
+  box.appendChild(a);
+}
+
+const deadline = Date.now() + 90000;
+
+async function check() {
+  if (!reference) {
+    done('We could not find that payment', 'If money left your account, send us the reference and we will sort it out.', false);
+    return;
+  }
+  try {
+    const res = await fetch(`/api/v1/ads/verify/?reference=${encodeURIComponent(reference)}`);
+    const data = await res.json();
+
+    if (data.status === 'pending_review' || data.status === 'approved') {
+      sessionStorage.removeItem('nexivo_ad_ref');
+      done('Payment confirmed',
+           'Your advert is with us for a quick check. It goes live shortly, and runs for the days you paid for.', true);
+      return;
+    }
+    if (data.status === 'underpaid') {
+      done('The amount paid was short', 'Please contact us and we will put it right.', false);
+      return;
+    }
+  } catch (e) { /* keep polling */ }
+
+  if (Date.now() > deadline) {
+    done('Still confirming',
+         'Your payment has not come through yet. If money left your account it is safe — contact us with your reference and we will check.', false);
+    return;
+  }
+  setTimeout(check, 3000);
+}
+check();
+</script>
+{% endblock %}

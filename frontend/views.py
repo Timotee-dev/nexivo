@@ -317,3 +317,16 @@ def affiliate_dashboard(request, affiliate_id):
     return render(request, 'frontend/affiliate_dashboard.html', {
         'affiliate_id': affiliate_id,
     })
+
+def advertise(request):
+    """Public page where a business books an advert."""
+    from django.conf import settings as dj_settings
+    return render(request, "frontend/advertise.html", {
+        "rate_per_day": getattr(dj_settings, "ADS_RATE_PER_DAY", 2000),
+    })
+
+
+def advertise_callback(request):
+    """Where Paystack sends the advertiser back. Proves nothing on its own —
+    the page asks the server, which asks Paystack."""
+    return render(request, "frontend/advertise_callback.html")

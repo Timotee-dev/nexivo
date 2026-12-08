@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "frontend",
     "marketers",
     "affiliates",
+    "ads",
 ]
 
 # ── Middleware ─────────────────────────────────────────────────────────────
@@ -385,3 +386,7 @@ if "test" in sys.argv or "pytest" in sys.modules:
         FIELD_ENCRYPTION_KEY = "6jIZuulmq1gkdxAXiMrih47KcST-_7VzLC4p31ienxA="
     # Use fast in-memory email backend in tests
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+# ── Advertising ────────────────────────────────────────────────────────────
+# Price of one day of advertising, in naira. Change it on Render without
+# touching the code.
+ADS_RATE_PER_DAY = config("ADS_RATE_PER_DAY", default=2000, cast=int)

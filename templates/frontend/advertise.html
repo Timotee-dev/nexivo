@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Advertise on Nexivo{% endblock %}
+{% block content %}
+<style>
+  .adv-wrap { max-width: 860px; margin: 0 auto; padding: 120px 20px 80px; }
+  .adv-hero { text-align:center; margin-bottom: 40px; }
+  .adv-hero h1 { font-size: clamp(2rem, 5vw, 3rem); line-height:1.1; margin-bottom:14px; }
+  .adv-hero p { color: var(--text-mute); max-width: 54ch; margin: 0 auto; }
+  .adv-card { background: var(--surface); border:1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; }
+  .adv-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap:16px; }
+  .adv-label { font-size:.6875rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color: var(--text-mute); margin-bottom:6px; display:block; }
+  .adv-input { width:100%; padding:11px 13px; border:1px solid var(--border); border-radius:10px; background: var(--surface-2); color: var(--text); font-size:.9375rem; font-family:inherit; }
+  .adv-input:focus { outline:none; border-color: var(--gold); }
+  .adv-field { margin-bottom:18px; }
+  .adv-total { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;
+               background: var(--surface-2); border:1px solid var(--border); border-radius: var(--radius-lg);
+               padding:18px 20px; margin:22px 0; }
+  .adv-total__amount { font-size:1.9rem; font-weight:800; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .adv-steps { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap:16px; margin-bottom:40px; }
+  .adv-step { background: var(--surface); border:1px solid var(--border); border-radius: var(--radius-lg); padding:18px; }
+  .adv-step__n { width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--on-gold);
+                 display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8125rem;margin-bottom:10px; }
+  .adv-preview { margin-top:10px; border-radius:10px; max-height:200px; display:none; }
+  .adv-done { text-align:center; padding:40px 20px; }
+</style>
+
+<div class="adv-wrap">
+
+  <div class="adv-hero">
+    <h1 class="font-display">Put your business in front of people who buy</h1>
+    <p>Nexivo sells tickets to events across Nigeria. Your advert sits where those buyers already are. Upload a picture, choose how many days, pay, and it goes live once we have checked it.</p>
+  </div>
+
+  <div class="adv-steps">
+    <div class="adv-step"><div class="adv-step__n">1</div><strong>Upload</strong><p class="text-muted" style="font-size:.8125rem;margin-top:4px">Your product picture and a line of copy.</p></div>
+    <div class="adv-step"><div class="adv-step__n">2</div><strong>Choose days</strong><p class="text-muted" style="font-size:.8125rem;margin-top:4px">The price updates as you change it.</p></div>
+    <div class="adv-step"><div class="adv-step__n">3</div><strong>Pay</strong><p class="text-muted" style="font-size:.8125rem;margin-top:4px">Securely, through Paystack.</p></div>
+    <div class="adv-step"><div class="adv-step__n">4</div><strong>Goes live</strong><p class="text-muted" style="font-size:.8125rem;margin-top:4px">After a quick check, for the days you paid for.</p></div>
+  </div>
+
+  <div class="adv-card" id="adv-card">
+    <form id="adv-form">
+      <div class="adv-grid">
+        <div class="adv-field"><label class="adv-label" for="f-business">Business name</label><input class="adv-input" id="f-business" required maxlength="120" placeholder="e.g. Eunice Wears"></div>
+        <div class="adv-field"><label class="adv-label" for="f-email">Email</label><input class="adv-input" id="f-email" type="email" required placeholder="you@business.com"></div>
+        <div class="adv-field"><label class="adv-label" for="f-phone">Phone (optional)</label><input class="adv-input" id="f-phone" maxlength="30" placeholder="080..."></div>
+        <div class="adv-field">
+          <label class="adv-label" for="f-placement">Where it shows</label>
+          <select class="adv-input" id="f-placement">
+            <option value="home">Home page</option>
+            <option value="events">Event pages</option>
+            <option value="both" selected>Both</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="adv-field">
+        <label class="adv-label" for="f-headline">Headline</label>
+        <input class="adv-input" id="f-headline" required maxlength="80" placeholder="Plain round neck tees, delivered in Ondo">
+      </div>
+      <div class="adv-field">
+        <label class="adv-label" for="f-body">One more line (optional)</label>
+        <input class="adv-input" id="f-body" maxlength="200" placeholder="Free delivery on campus">
+      </div>
+      <div class="adv-field">
+        <label class="adv-label" for="f-url">Link (optional)</label>
+        <input class="adv-input" id="f-url" type="url" placeholder="https://instagram.com/yourbrand">
+      </div>
+
+      <div class="adv-field">
+        <label class="adv-label" for="f-image">Product picture</label>
+        <input class="adv-input" id="f-image" type="file" accept="image/*" required>
+        <img id="adv-preview" class="adv-preview" alt="">
+        <p class="text-muted" style="font-size:.75rem;margin-top:6px">JPG or PNG, up to 5MB. Landscape works best.</p>
+      </div>
+
+      <div class="adv-field" style="max-width:220px">
+        <label class="adv-label" for="f-days">Number of days</label>
+        <input class="adv-input" id="f-days" type="number" min="1" max="90" value="7" required>
+      </div>
+
+      <div class="adv-total">
+        <div>
+          <div class="adv-label" style="margin:0">Total</div>
+          <div class="text-muted" style="font-size:.8125rem" id="adv-rate-line">&nbsp;</div>
+        </div>
+        <div class="adv-total__amount" id="adv-amount">₦—</div>
+      </div>
+
+      <button class="btn btn--gold" type="submit" id="adv-submit" style="width:100%">Continue to payment</button>
+      <p class="text-muted" style="font-size:.75rem;margin-top:12px;text-align:center">
+        Adverts are checked before they go live. If yours is rejected we refund you in full.
+      </p>
+    </form>
+  </div>
+
+</div>
+
+<script>
+const RATE = {{ rate_per_day }};
+const naira = n => '₦' + Number(n || 0).toLocaleString();
+
+const daysEl = document.getElementById('f-days');
+function updateTotal() {
+  const d = Math.max(1, Math.min(90, Number(daysEl.value) || 0));
+  document.getElementById('adv-amount').textContent = naira(RATE * d);
+  document.getElementById('adv-rate-line').textContent = `${naira(RATE)} per day × ${d} day${d === 1 ? '' : 's'}`;
+}
+daysEl.addEventListener('input', updateTotal);
+updateTotal();
+
+document.getElementById('f-image').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  const img = document.getElementById('adv-preview');
+  if (!file) { img.style.display = 'none'; return; }
+  img.src = URL.createObjectURL(file);
+  img.style.display = 'block';
+});
+
+document.getElementById('adv-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('adv-submit');
+  if (btn.disabled) return;              // no double submits
+  btn.disabled = true;
+  btn.textContent = 'Setting up payment…';
+
+  const file = document.getElementById('f-image').files[0];
+  if (file && file.size > 5 * 1024 * 1024) {
+    Toast.error('That image is larger than 5MB. Please use a smaller one.');
+    btn.disabled = false; btn.textContent = 'Continue to payment';
+    return;
+  }
+
+  const fd = new FormData();
+  fd.append('business_name', document.getElementById('f-business').value.trim());
+  fd.append('contact_email', document.getElementById('f-email').value.trim());
+  fd.append('contact_phone', document.getElementById('f-phone').value.trim());
+  fd.append('headline', document.getElementById('f-headline').value.trim());
+  fd.append('body', document.getElementById('f-body').value.trim());
+  const url = document.getElementById('f-url').value.trim();
+  if (url) fd.append('target_url', url);
+  fd.append('placement', document.getElementById('f-placement').value);
+  fd.append('days', String(Math.max(1, Math.min(90, Number(daysEl.value) || 1))));
+  fd.append('image', file);
+
+  try {
+    const token = localStorage.getItem('nexivo_access');
+    const res = await fetch('/api/v1/ads/', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: fd,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const first = Object.values(data)[0];
+      throw new Error(Array.isArray(first) ? first[0] : (data.detail || 'Could not submit that.'));
+    }
+
+    const pay = await fetch(`/api/v1/ads/${data.id}/pay/`, { method: 'POST' });
+    const payData = await pay.json();
+    if (!pay.ok || !payData.checkout_url) throw new Error(payData.detail || 'Could not start payment.');
+
+    sessionStorage.setItem('nexivo_ad_ref', payData.reference);
+    window.location.href = payData.checkout_url;
+  } catch (err) {
+    Toast.error(err.message || 'Something went wrong.');
+    btn.disabled = false;
+    btn.textContent = 'Continue to payment';
+  }
+});
+</script>
+{% endblock %}

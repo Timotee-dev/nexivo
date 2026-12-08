@@ -15,6 +15,8 @@
   .mg-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .mg-bar { height:6px; border-radius:99px; background: var(--surface-3); overflow:hidden; margin-top:10px; }
   .mg-bar span { display:block; height:100%; background: var(--gold); }
+  .mg-warn { background: rgba(212,175,70,.12); border:1px solid rgba(212,175,70,.4); color: var(--text); border-radius: var(--radius-lg); padding:12px 16px; margin-bottom:18px; font-size:.875rem; }
+  .mg-error { background: rgba(192,57,43,.12); border:1px solid rgba(192,57,43,.4); color: var(--text); border-radius: var(--radius-lg); padding:16px; margin-bottom:18px; font-size:.9375rem; }
   .mg-actions { display:flex; flex-direction:column; align-items:flex-start; gap:10px; margin-top:14px; }
   .mg-actions__main { width:100%; }
   .mg-actions__edits { display:flex; align-items:center; gap:8px; }
@@ -139,16 +141,21 @@ const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); cons
 async function load() {
   EVENT = await Api.get(`/events/${SLUG}/`);
 
-  // Writes are owner-checked by the API; this is so a non-owner sees a clear
-  // message instead of a page of forms that 403 on every click.
+  // Fail OPEN. The API is what enforces ownership, on every write. This only
+  // warns, and only when we positively know the event belongs to someone else
+  // — if the stored user record is missing or has no id we say nothing and let
+  // the page work, rather than hiding every control on a guess.
   const me = Auth.getUser();
-  const mine = me && EVENT.host && (String(EVENT.host.id) === String(me.id) || me.role === 'super_admin');
-  if (!mine) {
-    document.getElementById('ev-title').textContent = EVENT.title;
-    document.getElementById('ev-sub').textContent = 'You can only manage events you created.';
-    document.getElementById('ev-view').href = `/events/${SLUG}/`;
-    document.querySelectorAll('.mg-section').forEach(el => el.remove());
-    return;
+  const known = me && me.id && EVENT.host && EVENT.host.id;
+  const notMine = known
+    && String(EVENT.host.id) !== String(me.id)
+    && me.role !== 'super_admin';
+  if (notMine) {
+    const warn = document.createElement('div');
+    warn.className = 'mg-warn';
+    warn.textContent = `This event is hosted by ${EVENT.host.first_name || EVENT.host.username}. `
+      + 'You can look, but saving will be refused unless you are the host.';
+    document.querySelector('.dashboard__main').prepend(warn);
   }
 
   document.getElementById('ev-title').textContent = EVENT.title;
@@ -378,8 +385,22 @@ document.getElementById('ev-publish').addEventListener('click', async (e) => {
 
 document.addEventListener('DOMContentLoaded', async () => {
   Auth.requireAuth();
-  try { await load(); }
-  catch (err) { Toast.error(err?.detail || 'Could not load this event.'); }
+  try {
+    await load();
+  } catch (err) {
+    // A toast disappears. If the page cannot load, say so on the page itself
+    // and show why, instead of leaving the host staring at "Loading…".
+    const msg = err?.detail || err?.message || 'Could not load this event.';
+    const box = document.createElement('div');
+    box.className = 'mg-error';
+    box.textContent = `Could not load this event: ${msg}`;
+    const main = document.querySelector('.dashboard__main');
+    if (main) main.prepend(box);
+    document.getElementById('ev-title').textContent = 'Could not load';
+    document.getElementById('ev-sub').textContent = msg;
+    Toast.error(msg);
+    console.error('[manage] load failed', err);
+  }
 });
 </script>
 {% endblock %}

@@ -1,0 +1,9 @@
+{% comment %}
+Ad slot. Renders nothing at all until there is an approved, in-window advert,
+so a page with no adverts looks exactly as it did before.
+Usage: {% include "frontend/_ad_slot.html" with placement="home" %}
+{% endcomment %}
+<section class="ad-slot" data-placement="{{ placement|default:'home' }}" hidden>
+  <div class="ad-slot__label">Sponsored</div>
+  <div class="ad-slot__grid"></div>
+</section>
