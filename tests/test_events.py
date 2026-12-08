@@ -361,3 +361,61 @@ class EventSponsorCreateTest(TestCase):
             {"name": "Not mine", "tier": "partner"}, format="multipart",
         )
         self.assertEqual(resp.status_code, 403)
+
+
+class EventDetailFromPriceTest(TestCase):
+    """The mobile sticky bar advertised ticket_types.first — the lowest
+    display_order — so a closed first-wave tier kept showing its price."""
+
+    def setUp(self):
+        self.host = make_verified_host()
+        self.event = make_event(self.host, status=Event.Status.PUBLISHED)
+        self.closed = TicketType.objects.create(
+            event=self.event, name="First wave", price=2500, is_free=False,
+            quantity_total=100, quantity_remaining=29,
+            is_active=False, display_order=1,
+        )
+        self.open_tier = TicketType.objects.create(
+            event=self.event, name="Regular", price=3500, is_free=False,
+            quantity_total=800, quantity_remaining=800,
+            is_active=True, display_order=2,
+        )
+        TicketType.objects.create(
+            event=self.event, name="Late bird", price=6000, is_free=False,
+            quantity_total=300, quantity_remaining=300,
+            is_active=True, display_order=3,
+        )
+
+    def _bar_price(self, resp):
+        """Just the mobile sticky bar's price, not the whole page — closed
+        tiers legitimately appear elsewhere in the markup."""
+        html = resp.content.decode()
+        start = html.index('id="mobile-bar-price"')
+        return html[start:html.index("</div>", start)]
+
+    def test_from_price_skips_the_closed_tier(self):
+        resp = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["from_tier"], self.open_tier)
+        bar = self._bar_price(resp)
+        self.assertIn("3500", bar)
+        self.assertNotIn("2500", bar)
+
+    def test_from_price_skips_a_sold_out_tier(self):
+        self.open_tier.quantity_remaining = 0
+        self.open_tier.save(update_fields=["quantity_remaining"])
+        resp = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(resp.context["from_tier"].name, "Late bird")
+
+    def test_no_tier_on_sale_marks_the_bar_sold_out(self):
+        self.event.ticket_types.update(is_active=False)
+        resp = self.client.get(f"/events/{self.event.slug}/")
+        self.assertIsNone(resp.context["from_tier"])
+        self.assertContains(resp, 'data-soldout="1"')
+        self.assertContains(resp, "Sold out")
+
+    def test_reopening_the_cheap_tier_brings_its_price_back(self):
+        self.closed.is_active = True
+        self.closed.save(update_fields=["is_active"])
+        resp = self.client.get(f"/events/{self.event.slug}/")
+        self.assertEqual(resp.context["from_tier"], self.closed)

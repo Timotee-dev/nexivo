@@ -39,7 +39,19 @@ def event_detail(request, slug):
         status__in=[Event.Status.PUBLISHED, Event.Status.UPCOMING],
     )
     Event.objects.filter(pk=event.pk).update(view_count=F("view_count") + 1)
-    return render(request, "frontend/event_detail.html", {"event": event})
+
+    # Cheapest tier a customer can actually buy right now. The template used to
+    # show ticket_types.first, which is the lowest display_order whether or not
+    # it is still selling — so a closed first-wave tier kept advertising its
+    # price. is_on_sale covers closed, sold out, and not-yet/no-longer on sale.
+    # ticket_types is prefetched, so this costs no extra query.
+    on_sale = [t for t in event.ticket_types.all() if t.is_on_sale]
+    from_tier = min(on_sale, key=lambda t: t.price) if on_sale else None
+
+    return render(request, "frontend/event_detail.html", {
+        "event": event,
+        "from_tier": from_tier,
+    })
 
 
 def upcoming_events(request):
