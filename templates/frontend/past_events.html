@@ -101,10 +101,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="pe-card__date">${esc(when)}</div>
             <div class="pe-card__title">${esc(e.title)}</div>
             ${where ? `<div class="pe-card__where">${esc(where)}</div>` : ''}
+            ${Number(e.tickets_sold_count) > 0 ? `
             <div class="pe-card__foot">
               <span><b>${nf(e.tickets_sold_count)}</b> tickets sold</span>
               <span><b>${nf(e.view_count)}</b> views</span>
-            </div>
+            </div>` : ''}
           </div>
         </a>`;
     }).join('');
@@ -113,7 +114,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('st-tickets').textContent = nf(tickets);
     document.getElementById('st-hosts').textContent   = nf(hosts.size);
     document.getElementById('st-views').textContent   = nf(views);
-    document.getElementById('pe-stats').hidden = false;
+    // A wall of zeroes is worse than no wall: only show totals once
+    // something has actually sold through the platform.
+    if (tickets > 0) document.getElementById('pe-stats').hidden = false;
   } catch (err) {
     grid.innerHTML = '<div class="pe-empty">Could not load past events just now.</div>';
   }

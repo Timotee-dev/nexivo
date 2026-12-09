@@ -114,7 +114,15 @@ async function loadHostEvents() {
 
   try {
     const data = await Api.get('/events/mine/');
-    container.innerHTML = data.results.map(event => {
+
+    // Finished events are split out of the live list. Leaving them mixed in,
+    // badged LIVE, made hosts think a past event was still selling — or that
+    // it had been deleted when it vanished from the public listing.
+    const all = data.results || [];
+    const current = all.filter(e => !hasFinished(e.status, e.end_datetime));
+    const past    = all.filter(e =>  hasFinished(e.status, e.end_datetime));
+
+    const row = (event) => {
       const safeTitle = event.title.replace(/'/g, "\\'");
       let actionBtns = '';
       // One click publishes: the event goes live AND ticket sales open.
@@ -139,8 +147,37 @@ async function loadHostEvents() {
           <button class="btn btn--sm" style="background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.3)" onclick="deleteEvent('${event.slug}', '${safeTitle}')">Delete</button>
         </div></td>
       </tr>`;
-    }).join('');
+    };
+
+    container.innerHTML = current.length
+      ? current.map(row).join('')
+      : '<tr><td colspan="4" style="text-align:center;color:var(--text-mute);padding:24px">No live or upcoming events. Create one to get started.</td></tr>';
+
+    renderPastHostEvents(past);
   } catch { Toast.error('Failed to load your events.'); }
+}
+
+/* Past events, shown separately so a host can see what they have run and
+   that it is still on the public site rather than wondering where it went. */
+function renderPastHostEvents(past) {
+  const section = document.getElementById('host-past-section');
+  const list = document.getElementById('host-past-list');
+  if (!section || !list) return;
+
+  if (!past.length) { section.hidden = true; return; }
+  section.hidden = false;
+
+  list.innerHTML = past.map(e => `
+    <tr>
+      <td><strong>${e.title}</strong><br><small class="text-muted">${new Date(e.start_datetime).toLocaleDateString()}</small></td>
+      <td><span class="badge badge--gold">Completed</span></td>
+      <td>${e.tickets_sold_count}</td>
+      <td><div class="table-actions">
+        <a href="/events/${e.slug}/" class="btn btn--ghost btn--sm" target="_blank">View</a>
+        <a href="/dashboard/events/${e.slug}/manage/" class="btn btn--outline btn--sm">Manage</a>
+        <a href="/api/v1/analytics/event/${e.id}/export/csv/" class="btn btn--outline btn--sm" download>Export CSV</a>
+      </div></td>
+    </tr>`).join('');
 }
 
 async function publishEvent(slug, btn) {

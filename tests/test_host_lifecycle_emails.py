@@ -6,6 +6,7 @@ once, and neither may block or break publishing.
 import datetime
 from unittest.mock import patch
 
+from django.conf import settings
 from django.test import TestCase
 from django.utils import timezone
 
@@ -266,3 +267,21 @@ class PastEventsTest(TestCase):
 
     def test_past_events_page_loads(self):
         self.assertEqual(self.client.get("/events/past/").status_code, 200)
+
+
+class HostDashboardPastSectionTest(TestCase):
+    """A finished event should not sit in the host's live list badged LIVE."""
+
+    def test_dashboard_has_a_past_events_section(self):
+        html = self.client.get("/dashboard/host/").content.decode()
+        self.assertIn('id="host-past-section"', html)
+        self.assertIn('id="host-past-list"', html)
+
+    def test_past_section_points_the_host_at_the_public_page(self):
+        html = self.client.get("/dashboard/host/").content.decode()
+        self.assertIn("/events/past/", html)
+
+    def test_dashboard_js_splits_finished_events_out(self):
+        js = (settings.BASE_DIR / "static" / "js" / "dashboard.js").read_text()
+        self.assertIn("renderPastHostEvents", js)
+        self.assertIn("hasFinished(e.status, e.end_datetime)", js)
