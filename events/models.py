@@ -112,6 +112,12 @@ class Event(models.Model):
 
     # Denormalized counters, kept in sync by signals/services for fast list rendering.
     view_count = models.PositiveIntegerField(default=0)
+
+    # One-off host emails: the selling guide when the event first goes
+    # live, and the results summary once it is over. Stamped so a
+    # republish or a repeated sweep cannot send either twice.
+    host_guide_sent_at = models.DateTimeField(blank=True, null=True)
+    results_email_sent_at = models.DateTimeField(blank=True, null=True)
     tickets_sold_count = models.PositiveIntegerField(default=0)
     favorite_count = models.PositiveIntegerField(default=0)
     average_rating = models.DecimalField(max_digits=3, decimal_places=2, default=0)

@@ -1,0 +1,49 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">{{ event_title }} is live</h2>
+
+<p style="margin:0 0 20px;line-height:1.6">
+  Your event page is up and tickets are on sale. Here is the part most hosts get
+  wrong, so it is worth two minutes of your time.
+</p>
+
+<div style="background:#FFF8E6;border-left:4px solid #C9A84C;padding:14px 18px;margin:0 0 24px">
+  <p style="margin:0;line-height:1.6">
+    <strong>Listing is not promoting.</strong> Nobody finds an event by browsing.
+    Every ticket you sell will come from someone seeing your link somewhere they
+    already are.
+  </p>
+</div>
+
+<h3 style="margin:0 0 10px;font-size:16px">What actually sells tickets</h3>
+
+<ol style="margin:0 0 24px;padding-left:20px;line-height:1.75">
+  <li><strong>Put the link in your group chats today.</strong> Departmental
+      WhatsApp groups, class groups, the association group. This is where almost
+      all of your sales come from.</li>
+  <li><strong>Post it on your status, more than once.</strong> One post reaches a
+      fraction of your contacts. Three over a week reaches most of them.</li>
+  <li><strong>Ask five people to share it.</strong> Course reps and association
+      execs reach more students in one message than you reach in ten.</li>
+  <li><strong>Give the early price a deadline.</strong> "₦2,000 until Friday"
+      sells. "₦2,000" on its own waits.</li>
+  <li><strong>Post the countdown.</strong> "38 of 100 gone" creates more urgency
+      than any flyer.</li>
+</ol>
+
+<p style="margin:0 0 24px;line-height:1.6">
+  Hosts who do the first point alone sell several times more than hosts who
+  publish and wait. Events that get no link sharing in the first 48 hours
+  usually sell nothing at all.
+</p>
+
+<p style="margin:0 0 8px"><a href="{{ event_url }}"
+   style="background:#C9A84C;color:#0A0A0A;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700;display:inline-block">
+   Copy your event link</a></p>
+
+<p style="margin:20px 0 0;line-height:1.6;color:#666;font-size:14px">
+  You can change your price, add tiers, open or close sales and add sponsors any
+  time from <a href="{{ manage_url }}" style="color:#C9A84C">Manage event</a>.
+  Your money goes straight to your own bank account after the event.
+</p>
+{% endblock %}

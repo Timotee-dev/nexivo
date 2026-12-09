@@ -1,3 +1,5 @@
+import logging
+
 from django.db import transaction
 from django.db.models import Case, Count, F, IntegerField, Q, When
 from django.utils import timezone
@@ -22,6 +24,8 @@ from events.serializers import (
     EventModerationSerializer,
     TicketTypeSerializer, EventSponsorSerializer,
 )
+
+logger = logging.getLogger("nexivo")
 
 
 class CategoryListCreateView(generics.ListCreateAPIView):
@@ -382,6 +386,17 @@ class EventPublishView(APIView):
             return blocked
 
         event.publish()  # → PUBLISHED, tickets on sale
+
+        # Send the host the selling guide the first time an event goes live.
+        # Most events that sell nothing were simply never shared anywhere, and
+        # this is the one moment the host is paying attention. Queued, so it
+        # never slows down or breaks publishing.
+        try:
+            from notifications.tasks import queue_host_publish_guide
+            queue_host_publish_guide(event)
+        except Exception as exc:
+            logger.error("Could not queue publish guide for %s: %s", event.slug, exc)
+
         return Response(EventDetailSerializer(event, context={"request": request}).data)
 
 

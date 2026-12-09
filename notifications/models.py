@@ -27,6 +27,8 @@ class Notification(models.Model):
         TICKET_TRANSFERRED = "ticket_transferred", "Ticket Transferred"
         PAYOUT_COMPLETED = "payout_completed", "Payout Completed"
         HOST_VERIFICATION_UPDATE = "host_verification_update", "Host Verification Update"
+        HOST_EVENT_PUBLISHED = "host_event_published", "Host — Event Published"
+        HOST_EVENT_RESULTS = "host_event_results", "Host — Event Results"
         ANNOUNCEMENT = "announcement", "Platform Announcement"
 
     class Status(models.TextChoices):

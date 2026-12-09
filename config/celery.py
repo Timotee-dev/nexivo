@@ -42,6 +42,15 @@ def setup_periodic_tasks(sender, **kwargs):
         120.0, sweep_unconfirmed_payments_task.s(), name="sweep-unconfirmed-payments"
     )
 
+    # Host results summary, nightly at 09:00 Africa/Lagos. This is what
+    # brings a host back to run their next event here.
+    from notifications.tasks import send_host_event_results_task
+    sender.add_periodic_task(
+        crontab(hour=9, minute=0),
+        send_host_event_results_task.s(),
+        name="host-event-results",
+    )
+
 
 @app.task(bind=True, max_retries=3, default_retry_delay=60)
 def expire_stale_bookings_task(self):

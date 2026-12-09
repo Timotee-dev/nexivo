@@ -6,6 +6,8 @@ Synchronous here; wrap in .delay() via config.celery.notify_async when Celery is
 
 import logging
 
+from django.conf import settings
+
 from notifications.channels.email_channel import send_email
 from notifications.channels.whatsapp_channel import send_whatsapp
 from notifications.models import Notification, NotificationPreference
@@ -306,4 +308,71 @@ def notify_host_verification_update(host_profile):
         subject="Update on your host verification",
         body=f"Your host account is now: {status}.",
         whatsapp_message=f"Your host account status: {status}.",
+    )
+
+def notify_host_event_published(event):
+    """
+    The selling guide, sent once when a host's event first goes live.
+
+    Most events that sell nothing were simply never shared anywhere. This
+    arrives at the one moment the host is paying attention.
+    """
+    url = f"{settings.FRONTEND_URL}/events/{event.slug}/"
+    _dispatch(
+        user=event.host,
+        event_type=Notification.EventType.HOST_EVENT_PUBLISHED,
+        subject=f"{event.title} is live — how to actually sell it out",
+        body=(
+            f"{event.title} is live at {url}\n\n"
+            "Listing is not promoting. Put the link in your department and "
+            "association group chats today, post it on your status more than "
+            "once, and ask five people to share it. Hosts who do that sell "
+            "several times more than hosts who publish and wait."
+        ),
+        template="emails/host_event_published.html",
+        ctx={
+            "event_title": event.title,
+            "event_url": url,
+            "manage_url": f"{settings.FRONTEND_URL}/dashboard/events/{event.slug}/manage/",
+            "frontend_url": settings.FRONTEND_URL,
+        },
+        whatsapp_message=(
+            f"{event.title} is live: {url}\n\n"
+            "Share it in your group chats today — that is where nearly every "
+            "ticket comes from."
+        ),
+    )
+
+
+def notify_host_event_results(event, *, tickets_sold, gross, checked_in, views):
+    """The post-event summary. This is what brings a host back for event two."""
+    conversion = round(tickets_sold / views * 100) if views else 0
+    attendance = round(checked_in / tickets_sold * 100) if tickets_sold else 0
+    _dispatch(
+        user=event.host,
+        event_type=Notification.EventType.HOST_EVENT_RESULTS,
+        subject=f"How {event.title} did",
+        body=(
+            f"{event.title} results\n\n"
+            f"Tickets sold: {tickets_sold}\n"
+            f"Ticket sales: NGN {gross:,.2f}\n"
+            f"Checked in at the door: {checked_in}\n"
+            f"Page views: {views}\n"
+        ),
+        template="emails/host_event_results.html",
+        ctx={
+            "event_title": event.title,
+            "tickets_sold": tickets_sold,
+            "gross": f"{gross:,.2f}",
+            "checked_in": checked_in,
+            "views": views,
+            "conversion": conversion,
+            "attendance": attendance,
+            "create_url": f"{settings.FRONTEND_URL}/events/create/",
+            "frontend_url": settings.FRONTEND_URL,
+        },
+        whatsapp_message=(
+            f"{event.title}: {tickets_sold} tickets sold, NGN {gross:,.2f} in "
+            f"sales, {checked_in} checked in. Set up your next one on Nexivo."
+        ),
     )
