@@ -3,7 +3,15 @@ Ad slot. Renders nothing at all until there is an approved, in-window advert,
 so a page with no adverts looks exactly as it did before.
 Usage: {% include "frontend/_ad_slot.html" with placement="home" %}
 {% endcomment %}
-<section class="ad-slot" data-placement="{{ placement|default:'home' }}" hidden>
-  <div class="ad-slot__label">Sponsored</div>
+<section class="ad-slot" data-placement="{{ placement|default:'home' }}"
+         {% if invite %}data-invite="1"{% endif %} hidden>
+  <div class="ad-slot__head">
+    <div class="ad-slot__label">Sponsored</div>
+    {% comment %}
+    The highest-intent place for this link: a business owner who has just
+    noticed an advert sitting where theirs could be.
+    {% endcomment %}
+    <a href="/advertise/" class="ad-slot__cta">Advertise here &rarr;</a>
+  </div>
   <div class="ad-slot__grid"></div>
 </section>

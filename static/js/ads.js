@@ -13,7 +13,22 @@
       const res = await fetch('/api/v1/ads/live/?placement=' + encodeURIComponent(placement));
       if (!res.ok) return;
       const ads = await res.json();
-      if (!Array.isArray(ads) || ads.length === 0) return;
+
+      if (!Array.isArray(ads) || ads.length === 0) {
+        // No live adverts. On a slot marked as inviting (the home page), show
+        // a single quiet line so businesses learn this is available at all —
+        // otherwise nobody ever discovers it. Event pages stay silent.
+        if (slot.dataset.invite) {
+          slot.querySelector('.ad-slot__grid').innerHTML =
+            '<a class="ad-invite" href="/advertise/">' +
+              '<div class="ad-invite__title">Advertise your business here</div>' +
+              '<div class="ad-invite__text">Reach students buying tickets across Ondo. ' +
+              'Upload a picture, choose how many days, and go live.</div>' +
+            '</a>';
+          slot.hidden = false;
+        }
+        return;
+      }
 
       slot.querySelector('.ad-slot__grid').innerHTML = ads.map(function (ad) {
         const inner =
