@@ -130,7 +130,7 @@ async function loadHostEvents() {
       return `
       <tr>
         <td><strong>${event.title}</strong><br><small class="text-muted">${new Date(event.start_datetime).toLocaleDateString()}</small></td>
-        <td><span class="badge badge--${statusBadge(event.status)}">${statusLabel(event.status)}</span></td>
+        <td><span class="badge badge--${statusBadge(event.status, event.end_datetime)}">${statusLabel(event.status, event.end_datetime)}</span></td>
         <td>${event.tickets_sold_count}</td>
         <td><div class="table-actions">
           <a href="/dashboard/events/${event.slug}/manage/" class="btn btn--outline btn--sm">✏️ Manage</a>
@@ -332,12 +332,24 @@ async function loadPlatformDashboard() {
 
 
 /* ── Helpers ──────────────────────────────────────────────────────────────── */
-function statusBadge(status) {
+function statusBadge(status, endDatetime) {
+  if (hasFinished(status, endDatetime)) return 'gold';
   return { published: 'green', upcoming: 'blue', draft: 'grey', pending_review: 'grey', suspended: 'red', cancelled: 'red', completed: 'gold' }[status] || 'grey';
 }
 
-function statusLabel(status) {
+function statusLabel(status, endDatetime) {
+  if (hasFinished(status, endDatetime)) return 'Completed';
   return { published: 'Live', upcoming: 'Upcoming', draft: 'Draft', pending_review: 'Pending Review', suspended: 'Suspended', cancelled: 'Cancelled', completed: 'Completed' }[status] || status;
+}
+
+/* An event is never marked completed in the database — it stays "published"
+   for ever. So the dashboard showed finished events as LIVE while the public
+   listing had already dropped them, which looked like the event had been
+   deleted. Work it out from the end time instead. */
+function hasFinished(status, endDatetime) {
+  if (status !== 'published' || !endDatetime) return false;
+  const end = new Date(endDatetime);
+  return !isNaN(end) && end < new Date();
 }
 
 

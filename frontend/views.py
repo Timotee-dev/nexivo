@@ -54,6 +54,12 @@ def event_detail(request, slug):
     })
 
 
+def past_events(request):
+    """Events that have already run. The browse listing hides them, which
+    left the site looking like nothing had ever happened on it."""
+    return render(request, "frontend/past_events.html")
+
+
 def upcoming_events(request):
     """Page showing all UPCOMING events — announced but ticket sales not yet open."""
     from django.utils import timezone

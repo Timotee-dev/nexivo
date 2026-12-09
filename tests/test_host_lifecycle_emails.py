@@ -200,3 +200,69 @@ class CreateFlowDiscoverabilityTest(TestCase):
         html = self.client.get("/events/create/").content.decode()
         # getSponsorData skips rows with no name
         self.assertIn("if (!name) continue;", html)
+
+
+def rows(resp):
+    """
+    DRF paginates these endpoints; an empty page is a falsy list, so a plain
+    `or` fallback would hand back the envelope dict instead.
+
+    The status check matters: a throttled request returns {"detail": ...},
+    and iterating that silently yields dict keys, which fails later with a
+    confusing TypeError instead of saying "you were rate limited".
+    """
+    assert resp.status_code == 200, f"expected 200, got {resp.status_code}: {resp.data}"
+    data = resp.data
+    return data["results"] if isinstance(data, dict) and "results" in data else data
+
+
+class PastEventsTest(TestCase):
+    """
+    The browse listing drops anything whose end time has passed, so every
+    event a host ever ran vanished from the site the next morning — which is
+    why Cloud 9 and Temptation were nowhere to be found.
+    """
+
+    def setUp(self):
+        # Throttle counters live in the cache and carry over between tests,
+        # so a full run trips the anonymous rate limit on these endpoints.
+        from django.core.cache import cache
+        cache.clear()
+
+        self.host = make_verified_host()
+        self.past = make_event(self.host, title="CLOUD 9", status=Event.Status.PUBLISHED)
+        self.past.start_datetime = timezone.now() - datetime.timedelta(days=45)
+        self.past.end_datetime = timezone.now() - datetime.timedelta(days=45, hours=-6)
+        self.past.tickets_sold_count = 412
+        self.past.view_count = 2180
+        self.past.save()
+
+        self.future = make_event(self.host, title="NEXT ONE", status=Event.Status.PUBLISHED)
+
+    def test_finished_event_is_served_by_the_past_endpoint(self):
+        resp = self.client.get("/api/v1/events/past/")
+        titles = [e["title"] for e in rows(resp)]
+        self.assertIn("CLOUD 9", titles)
+
+    def test_past_endpoint_excludes_events_still_to_come(self):
+        resp = self.client.get("/api/v1/events/past/")
+        titles = [e["title"] for e in rows(resp)]
+        self.assertNotIn("NEXT ONE", titles)
+
+    def test_browse_still_hides_finished_events(self):
+        """The fix adds a home for them; it does not put them back in browse."""
+        resp = self.client.get("/api/v1/events/")
+        titles = [e["title"] for e in rows(resp)]
+        self.assertNotIn("CLOUD 9", titles)
+
+    def test_past_payload_carries_the_numbers_that_prove_it_happened(self):
+        resp = self.client.get("/api/v1/events/past/")
+        row = rows(resp)[0]
+        self.assertEqual(row["tickets_sold_count"], 412)
+        self.assertEqual(row["view_count"], 2180)
+
+    def test_a_finished_events_own_page_still_opens(self):
+        self.assertEqual(self.client.get(f"/events/{self.past.slug}/").status_code, 200)
+
+    def test_past_events_page_loads(self):
+        self.assertEqual(self.client.get("/events/past/").status_code, 200)

@@ -151,6 +151,7 @@
     <div class="nav__links">
       <a href="/events/" class="nav__link">Explore</a>
       <a href="/events/upcoming/" class="nav__link">Upcoming</a>
+      <a href="/events/past/" class="nav__link">Past Events</a>
       <a href="/events/?event_type=virtual" class="nav__link">Virtual</a>
       <a href="/events/?event_type=physical" class="nav__link">In-Person</a>
       <a href="/events/create/" class="nav__link">Host an Event</a>
@@ -200,6 +201,7 @@
           <a href="/events/?event_type=physical" style="color:var(--text-sub);transition:color .2s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-sub)'">In-Person Events</a>
           <a href="/events/?event_type=virtual" style="color:var(--text-sub);transition:color .2s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-sub)'">Virtual Events</a>
           <a href="/events/?is_featured=true" style="color:var(--text-sub);transition:color .2s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-sub)'">Featured Events</a>
+          <a href="/events/past/" style="color:var(--text-sub);transition:color .2s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-sub)'">Past Events</a>
         </div>
       </div>
       <div>
@@ -253,6 +255,8 @@ document.addEventListener('DOMContentLoaded', function() {
     html += '<a href="/" class="mob-link"><span class="mi">🏠</span> Home</a>';
     html += '<a href="/events/" class="mob-link"><span class="mi">🔍</span> Browse Events</a>';
     html += '<a href="/events/upcoming/" class="mob-link"><span class="mi">🕐</span> Upcoming Events</a>';
+    html += '<a href="/events/past/" class="mob-link"><span class="mi">🏆</span> Past Events</a>';
+    html += '<a href="/advertise/" class="mob-link"><span class="mi">📣</span> Advertise</a>';
 
     if (user && role === 'customer') {
       html += '<div class="mob-section">My Account</div>';

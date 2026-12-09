@@ -21,6 +21,7 @@ from events.views import (
     ToggleFavoriteView,
     TrendingEventsView,
     UpcomingEventsView,
+    PastEventsView,
 )
 
 app_name = "events"
@@ -32,6 +33,7 @@ urlpatterns = [
     path("mine/", MyEventsView.as_view(), name="my_events"),
     path("trending/", TrendingEventsView.as_view(), name="trending"),
     path("upcoming/", UpcomingEventsView.as_view(), name="upcoming"),
+    path("past/", PastEventsView.as_view(), name="past"),
     path("featured/", FeaturedEventsView.as_view(), name="featured"),
     path("nearby/", NearbyEventsView.as_view(), name="nearby"),
     path("recommended/", RecommendedEventsView.as_view(), name="recommended"),
