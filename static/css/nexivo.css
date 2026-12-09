@@ -3072,8 +3072,13 @@ body {
 
 /* ── Sponsored slots ──────────────────────────────────────────────────── */
 .ad-slot { margin: 48px auto; max-width: 1200px; padding: 0 20px; }
+.ad-slot__head { display: flex; align-items: baseline; justify-content: space-between;
+                 gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .ad-slot__label { font-size: .6875rem; font-weight: 700; letter-spacing: .1em;
-                  text-transform: uppercase; color: var(--text-mute); margin-bottom: 12px; }
+                  text-transform: uppercase; color: var(--text-mute); }
+.ad-slot__cta { font-size: .8125rem; font-weight: 600; color: var(--gold);
+                text-decoration: none; white-space: nowrap; }
+.ad-slot__cta:hover { text-decoration: underline; }
 .ad-slot__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
 .ad-card { display: block; background: var(--surface); border: 1px solid var(--border);
            border-radius: var(--radius-lg); overflow: hidden; text-decoration: none;
@@ -3106,3 +3111,11 @@ body {
     background: linear-gradient(to right, transparent, var(--surface));
   }
 }
+
+/* The quiet "this space is available" card, home page only. */
+.ad-invite { display: block; grid-column: 1 / -1; text-decoration: none; color: inherit;
+             border: 1px dashed var(--border); border-radius: var(--radius-lg);
+             padding: 20px 22px; transition: border-color .18s ease; }
+.ad-invite:hover { border-color: var(--gold); }
+.ad-invite__title { font-weight: 700; margin-bottom: 4px; }
+.ad-invite__text { color: var(--text-mute); font-size: .875rem; line-height: 1.55; }
