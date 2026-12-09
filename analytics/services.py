@@ -246,9 +246,31 @@ def export_bookings_csv(event):
     writer.writerow([
         "Booking Ref", "Customer Name", "Customer Email", "Customer Phone",
         "Ticket Types", "Quantity", "Total Paid", "Status", "Confirmed At",
+        "Tickets Issued", "Checked In", "First Check-In",
     ])
+
+    # Who actually turned up — the column that makes this an attendance list
+    # rather than just a sales list. One query, not one per booking.
+    from django.db.models import Count, Min, Q
+
+    from tickets.models import Ticket
+
+    scans = {
+        row["booking_item__booking_id"]: row
+        for row in Ticket.objects
+        .filter(booking_item__booking__event=event)
+        .values("booking_item__booking_id")
+        .annotate(
+            issued=Count("id"),
+            scanned=Count("id", filter=Q(checked_in_at__isnull=False)),
+            first_scan=Min("checked_in_at"),
+        )
+    }
+
     for booking in Booking.objects.filter(event=event).select_related("customer").prefetch_related("items__ticket_type"):
         items_summary = "; ".join(f"{i.quantity}x {i.ticket_type.name}" for i in booking.items.all())
+        scan = scans.get(booking.id, {})
+        first_scan = scan.get("first_scan")
         writer.writerow([
             booking.booking_reference,
             booking.customer_name,
@@ -259,5 +281,87 @@ def export_bookings_csv(event):
             str(booking.total_amount),
             booking.status,
             booking.confirmed_at.isoformat() if booking.confirmed_at else "",
+            scan.get("issued", 0),
+            scan.get("scanned", 0),
+            first_scan.isoformat() if first_scan else "",
         ])
+    return output.getvalue()
+
+
+def export_host_earnings_csv(host):
+    """
+    Every event this host has run, with what each one actually earned them.
+
+    The commission rate comes from PlatformSettings rather than a number
+    written in here, so the figures always match what the host was really
+    charged.
+    """
+    import csv
+    import io
+    from decimal import Decimal
+
+    from django.db.models import Count, Q, Sum
+
+    from bookings.models import Booking
+    from core.models import PlatformSettings
+    from events.models import Event
+    from tickets.models import Ticket
+
+    settings_row = PlatformSettings.objects.first()
+    commission_percent = Decimal(str(
+        getattr(settings_row, "platform_commission_percent", 0) or 0
+    ))
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Event", "Date", "Status", "Tickets Sold", "Checked In",
+        "Gross Sales (NGN)", f"Platform Fee ({commission_percent}%) (NGN)",
+        "Your Earnings (NGN)", "Page Views",
+    ])
+
+    total_gross = Decimal("0.00")
+    total_fee = Decimal("0.00")
+
+    events = (
+        Event.objects.filter(host=host)
+        .order_by("-start_datetime")
+        .annotate(
+            gross=Sum("bookings__subtotal", filter=Q(bookings__status=Booking.Status.CONFIRMED)),
+        )
+    )
+
+    for event in events:
+        gross = Decimal(str(event.gross or 0))
+        fee = (gross * commission_percent / Decimal("100")).quantize(Decimal("0.01"))
+        net = gross - fee
+        total_gross += gross
+        total_fee += fee
+
+        counts = Ticket.objects.filter(
+            booking_item__booking__event=event,
+            booking_item__booking__status=Booking.Status.CONFIRMED,
+        ).aggregate(
+            sold=Count("id"),
+            scanned=Count("id", filter=Q(checked_in_at__isnull=False)),
+        )
+
+        writer.writerow([
+            event.title,
+            event.start_datetime.strftime("%Y-%m-%d") if event.start_datetime else "",
+            event.get_status_display(),
+            counts["sold"] or 0,
+            counts["scanned"] or 0,
+            f"{gross:.2f}",
+            f"{fee:.2f}",
+            f"{net:.2f}",
+            event.view_count or 0,
+        ])
+
+    writer.writerow([])
+    writer.writerow([
+        "TOTAL", "", "", "", "",
+        f"{total_gross:.2f}", f"{total_fee:.2f}",
+        f"{total_gross - total_fee:.2f}", "",
+    ])
     return output.getvalue()
