@@ -203,8 +203,15 @@ class CreateFlowDiscoverabilityTest(TestCase):
 
 
 def rows(resp):
-    """DRF paginates these endpoints; an empty page is a falsy list, so a
-    plain `or` fallback would hand back the envelope dict instead."""
+    """
+    DRF paginates these endpoints; an empty page is a falsy list, so a plain
+    `or` fallback would hand back the envelope dict instead.
+
+    The status check matters: a throttled request returns {"detail": ...},
+    and iterating that silently yields dict keys, which fails later with a
+    confusing TypeError instead of saying "you were rate limited".
+    """
+    assert resp.status_code == 200, f"expected 200, got {resp.status_code}: {resp.data}"
     data = resp.data
     return data["results"] if isinstance(data, dict) and "results" in data else data
 
@@ -217,6 +224,11 @@ class PastEventsTest(TestCase):
     """
 
     def setUp(self):
+        # Throttle counters live in the cache and carry over between tests,
+        # so a full run trips the anonymous rate limit on these endpoints.
+        from django.core.cache import cache
+        cache.clear()
+
         self.host = make_verified_host()
         self.past = make_event(self.host, title="CLOUD 9", status=Event.Status.PUBLISHED)
         self.past.start_datetime = timezone.now() - datetime.timedelta(days=45)
