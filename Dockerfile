@@ -31,8 +31,11 @@ CMD ["sh", "-c", \
      python manage.py create_superadmin && \
      gunicorn config.wsgi:application \
        --bind 0.0.0.0:${PORT} \
-       --workers ${WEB_CONCURRENCY:-2} \
+       --workers ${WEB_CONCURRENCY:-4} \
+       --threads ${WEB_THREADS:-6} \
+       --worker-class gthread \
        --timeout=60 \
+       --graceful-timeout=30 \
        --access-logfile=- \
        --error-logfile=- \
        --log-level=info"]

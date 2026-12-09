@@ -14,6 +14,13 @@ services:
         value: config.settings
       - key: DEBUG
         value: "false"
+      # 4 workers x 6 threads = 24 requests at once. Each thread keeps a
+      # database connection (conn_max_age=600), so raising these raises
+      # the connection count too — check the database limit first.
+      - key: WEB_CONCURRENCY
+        value: "4"
+      - key: WEB_THREADS
+        value: "6"
       - key: SECRET_KEY
         generateValue: true
       - key: FIELD_ENCRYPTION_KEY

@@ -58,6 +58,10 @@ class Booking(models.Model):
     notes = models.TextField(blank=True, null=True)
 
     confirmed_at = models.DateTimeField(blank=True, null=True)
+    # Set the moment the confirmation email is handed to the mail provider.
+    # The email is sent by a background task, and a task can be retried, so
+    # this is what stops a retry sending the customer a second ticket email.
+    confirmation_email_sent_at = models.DateTimeField(blank=True, null=True)
     cancelled_at = models.DateTimeField(blank=True, null=True)
     cancellation_reason = models.TextField(blank=True, null=True)
 
