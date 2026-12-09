@@ -111,6 +111,32 @@ class UpcomingEventsView(generics.ListAPIView):
         )
 
 
+class PastEventsView(generics.ListAPIView):
+    """
+    GET /api/v1/events/past/
+    Events that have already happened.
+
+    The browse listing hides anything whose end time has passed, so every
+    event a host ever ran disappeared from the site the morning after. That
+    left the platform looking like it had never done anything, which is the
+    opposite of what a promoter deciding whether to trust it needs to see.
+    """
+
+    serializer_class = EventListSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        return (
+            Event.objects.filter(
+                status__in=[Event.Status.PUBLISHED, Event.Status.COMPLETED],
+                end_datetime__lt=timezone.now(),
+            )
+            .select_related("host", "category")
+            .prefetch_related("ticket_types")
+            .order_by("-start_datetime")
+        )
+
+
 class FeaturedEventsView(generics.ListAPIView):
     """GET /api/v1/events/featured/ — super-admin-curated featured events."""
 
