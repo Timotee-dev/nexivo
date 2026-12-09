@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Add your payout account{% endblock %}
+{% block content %}
+<style>
+  .bs-wrap { max-width: 560px; margin: 0 auto; padding: 110px 20px 80px; }
+  .bs-steps { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
+  .bs-step { display: flex; align-items: center; gap: 9px; font-size: .8125rem; font-weight: 600; }
+  .bs-step__dot { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center;
+                  justify-content: center; font-size: .75rem; font-weight: 800; flex-shrink: 0; }
+  .bs-step--done .bs-step__dot { background: var(--success); color: #fff; }
+  .bs-step--done { color: var(--text-mute); }
+  .bs-step--now .bs-step__dot { background: var(--gold); color: var(--on-gold); }
+  .bs-line { flex: 1; height: 1px; background: var(--border); }
+  .bs-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; }
+  .bs-why { background: var(--gold-subtle); border: 1px solid rgba(212,175,70,.35);
+            border-radius: var(--radius); padding: 14px 16px; margin-bottom: 22px; font-size: .875rem; line-height: 1.55; }
+  .bs-skip { display: block; text-align: center; margin-top: 18px; font-size: .875rem;
+             color: var(--text-mute); text-decoration: none; }
+  .bs-skip:hover { color: var(--gold); }
+</style>
+
+<div class="bs-wrap">
+
+  <div class="bs-steps">
+    <div class="bs-step bs-step--done"><span class="bs-step__dot">&#10003;</span> Account created</div>
+    <div class="bs-line"></div>
+    <div class="bs-step bs-step--now"><span class="bs-step__dot">2</span> Payout account</div>
+  </div>
+
+  <h1 class="font-display" style="font-size:1.85rem;line-height:1.15;margin-bottom:10px">
+    Where should we send your money?
+  </h1>
+  <p class="text-muted" style="margin-bottom:26px">
+    Add the account your ticket sales are paid into. It takes about a minute, and doing it now means
+    you can publish a paid event straight away.
+  </p>
+
+  <div class="bs-card">
+    <div class="bs-why">
+      You need a payout account before you can sell paid tickets. Free events do not need one.
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="bank-code">Bank *</label>
+      <select class="form-select" id="bank-code">
+        <option value="">Select your bank…</option>
+        <option value="044">Access Bank</option>
+        <option value="023">Citibank Nigeria</option>
+        <option value="050">EcoBank Nigeria</option>
+        <option value="070">Fidelity Bank</option>
+        <option value="011">First Bank of Nigeria</option>
+        <option value="214">First City Monument Bank</option>
+        <option value="058">Guaranty Trust Bank</option>
+        <option value="030">Heritage Bank</option>
+        <option value="301">Jaiz Bank</option>
+        <option value="082">Keystone Bank</option>
+        <option value="526">Moniepoint MFB</option>
+        <option value="076">Polaris Bank</option>
+        <option value="101">ProvidusBank</option>
+        <option value="221">Stanbic IBTC Bank</option>
+        <option value="068">Standard Chartered Bank</option>
+        <option value="232">Sterling Bank</option>
+        <option value="100">Suntrust Bank</option>
+        <option value="032">Union Bank of Nigeria</option>
+        <option value="033">United Bank For Africa</option>
+        <option value="215">Unity Bank</option>
+        <option value="035">Wema Bank</option>
+        <option value="057">Zenith Bank</option>
+        <option value="120001">9Payment Service Bank</option>
+        <option value="565">Carbon</option>
+        <option value="090270">Kuda Bank</option>
+        <option value="999992">OPay Digital Services</option>
+        <option value="999991">PalmPay</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="account-number">Account Number *</label>
+      <input class="form-input" id="account-number" inputmode="numeric" maxlength="10"
+             pattern="[0-9]{10}" placeholder="10-digit account number"
+             style="font-family:var(--font-mono);letter-spacing:.1em">
+    </div>
+
+    <button class="btn btn--gold btn--full" id="bs-save" type="button">Save and continue</button>
+
+    <p class="text-muted" style="font-size:.78rem;line-height:1.6;margin-top:14px">
+      Your account number is stored encrypted. We use it only to create your payout account with our
+      payment provider, so your ticket money reaches you directly.
+    </p>
+  </div>
+
+  <a href="/dashboard/host/" class="bs-skip" id="bs-skip">I'll do this later</a>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  Auth.requireAuth();
+
+  // Already set up, or not a host? Nothing to do here.
+  try {
+    const me = Auth.getUser();
+    if (me && me.role && me.role !== 'host' && me.role !== 'super_admin') {
+      window.location.replace('/dashboard/customer/');
+      return;
+    }
+    const hp = await Api.get('/auth/host-profile/');
+    if (hp && (hp.bank_details_verified || hp.paystack_subaccount_code)) {
+      window.location.replace('/dashboard/host/');
+      return;
+    }
+  } catch (e) { /* no profile yet is the normal case here */ }
+
+  const btn = document.getElementById('bs-save');
+  btn.addEventListener('click', async () => {
+    const select = document.getElementById('bank-code');
+    const bankCode = select.value;
+    const bankName = select.options[select.selectedIndex]?.text;
+    const accountNumber = document.getElementById('account-number').value.trim();
+
+    if (!bankCode) { Toast.error('Please select your bank.'); return; }
+    if (!/^[0-9]{10}$/.test(accountNumber)) {
+      Toast.error('Account number must be exactly 10 digits.');
+      return;
+    }
+
+    if (btn.disabled) return;               // no double submits
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+
+    try {
+      await Api.post('/auth/host-profile/bank-account/', {
+        bank_name: bankName, bank_code: bankCode, account_number: accountNumber,
+      });
+      Toast.success('Saved. Verifying with your bank…');
+      setTimeout(() => { window.location.href = '/dashboard/host/?bank=submitted'; }, 1200);
+    } catch (err) {
+      Toast.error(err?.detail || 'Could not save those details. Please check and try again.');
+      btn.disabled = false;
+      btn.textContent = 'Save and continue';
+    }
+  });
+});
+</script>
+{% endblock %}
