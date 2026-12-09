@@ -49,6 +49,16 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const data = await Api.post('/auth/register/', body, true);
         Auth.setSession(data);
+
+        // A new host goes straight to the payout step. Hosts kept having to be
+        // shown where the bank page lived, and one without a payout account
+        // cannot publish a paid event at all. A "next" the user arrived with
+        // still wins, so a redirect back to a ticket page is not hijacked.
+        const nextParam = new URLSearchParams(location.search).get('next');
+        if (!nextParam && data.user.role === 'host') {
+          window.location.href = '/auth/setup-bank/';
+          return;
+        }
         window.location.href = dashboardUrl(data.user.role);
       } catch(err) {
         if (err.errors) {

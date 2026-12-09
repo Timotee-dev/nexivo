@@ -87,6 +87,17 @@ def login_view(request):
     })
 
 
+def host_bank_setup(request):
+    """
+    Step 2 of host signup: the payout account, shown straight after the
+    account is created so a host never has to go hunting for it later.
+    Auth is client-side here like every other page (JWT in localStorage),
+    and the save goes to the existing bank-account API, which checks the
+    host role server-side.
+    """
+    return render(request, "frontend/host_bank_setup.html")
+
+
 def register_view(request):
     if request.user.is_authenticated:
         return redirect("frontend:dashboard_redirect")

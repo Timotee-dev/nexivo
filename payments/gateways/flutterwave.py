@@ -69,9 +69,16 @@ class FlutterwaveClient(BaseGatewayClient):
         }
 
     def create_subaccount(self, *, host_profile):
+        # account_number is stored encrypted, so the raw attribute is the
+        # ciphertext. Sending that created a subaccount against a meaningless
+        # account number. Same accessor the Paystack gateway uses.
+        try:
+            account_number = host_profile.decrypted_account_number
+        except Exception:
+            account_number = host_profile.account_number
         payload = {
             "account_bank": host_profile.bank_code,
-            "account_number": host_profile.account_number,
+            "account_number": account_number,
             "business_name": host_profile.business_name or host_profile.user.username,
             "business_email": host_profile.user.email,
             "split_type": "flat",

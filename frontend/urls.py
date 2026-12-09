@@ -28,6 +28,7 @@ from frontend.views import (
     host_profile,
     host_verification,
     host_bank_account,
+    host_bank_setup,
     # Customer dashboard
     customer_dashboard,
     customer_tickets,
@@ -63,6 +64,7 @@ urlpatterns = [
     # ── Auth ───────────────────────────────────────────────────────────────
     path("auth/login/",                 login_view,        name="login"),
     path("auth/register/",              register_view,     name="register"),
+    path("auth/setup-bank/",            host_bank_setup,   name="host_bank_setup"),
     path("checkout/callback/",          checkout_callback, name="checkout_callback"),
 
     # ── Dashboard root (redirects by role) ────────────────────────────────
