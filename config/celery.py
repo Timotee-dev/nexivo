@@ -42,11 +42,12 @@ def setup_periodic_tasks(sender, **kwargs):
         120.0, sweep_unconfirmed_payments_task.s(), name="sweep-unconfirmed-payments"
     )
 
-    # Host results summary, nightly at 09:00 Africa/Lagos. This is what
-    # brings a host back to run their next event here.
+    # Host results summary, hourly. The task itself only sends between
+    # 08:00 and 21:00 Lagos and waits 3 hours after an event ends, so the
+    # host gets their numbers the same day without a 3am email.
     from notifications.tasks import send_host_event_results_task
     sender.add_periodic_task(
-        crontab(hour=9, minute=0),
+        3600.0,
         send_host_event_results_task.s(),
         name="host-event-results",
     )

@@ -144,11 +144,17 @@ def queue_host_publish_guide(event):
 @shared_task
 def send_host_event_results_task():
     """
-    Nightly: send each host the numbers for events that have finished.
+    Send each host the numbers for events that have finished.
 
-    Waits six hours after the end time so late door sales and check-ins are
-    counted, and looks back only seven days so switching this on does not
-    mail every host about every event they have ever run.
+    Runs hourly so the summary lands the same day rather than waiting for a
+    nightly batch, with three guards:
+
+    - a three-hour grace after the end time, so late door sales and
+      check-ins are counted;
+    - only sends between 08:00 and 21:00 Lagos time, so a party ending at
+      5am does not wake the host with an email at 8am — nor at 3am;
+    - looks back only seven days, so switching this on does not mail every
+      host about every event they have ever run.
     """
     from django.db.models import Count, Q, Sum
 
@@ -158,8 +164,14 @@ def send_host_event_results_task():
     from tickets.models import Ticket
 
     now = timezone.now()
+
+    # Keep the sending inside waking hours.
+    local_hour = timezone.localtime(now).hour
+    if not (8 <= local_hour <= 21):
+        return 0
+
     due = Event.objects.filter(
-        end_datetime__lte=now - timezone.timedelta(hours=6),
+        end_datetime__lte=now - timezone.timedelta(hours=3),
         end_datetime__gte=now - timezone.timedelta(days=7),
         results_email_sent_at__isnull=True,
         status__in=[Event.Status.PUBLISHED, Event.Status.COMPLETED],

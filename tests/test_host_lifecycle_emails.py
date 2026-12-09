@@ -87,12 +87,29 @@ class EventResultsTest(TestCase):
         send.assert_not_called()
 
     def test_event_that_just_ended_waits_for_late_check_ins(self):
-        """Six-hour grace, so door sales and scans are counted."""
+        """Three-hour grace, so door sales and scans are counted."""
         self.event.end_datetime = timezone.now() - datetime.timedelta(hours=1)
         self.event.save(update_fields=["end_datetime"])
         with patch("notifications.services.notify_host_event_results") as send:
             send_host_event_results_task()
         send.assert_not_called()
+
+    def test_nothing_is_sent_in_the_middle_of_the_night(self):
+        """A party ending at 2am must not mail the host at 3am."""
+        three_am = timezone.localtime(timezone.now()).replace(hour=3, minute=0)
+        with patch("django.utils.timezone.localtime", return_value=three_am):
+            with patch("notifications.services.notify_host_event_results") as send:
+                self.assertEqual(send_host_event_results_task(), 0)
+        send.assert_not_called()
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.results_email_sent_at)
+
+    def test_it_sends_during_the_day(self):
+        two_pm = timezone.localtime(timezone.now()).replace(hour=14, minute=0)
+        with patch("django.utils.timezone.localtime", return_value=two_pm):
+            with patch("notifications.services.notify_host_event_results") as send:
+                self.assertEqual(send_host_event_results_task(), 1)
+        send.assert_called_once()
 
     def test_old_events_are_not_mailed_when_this_is_switched_on(self):
         self.event.end_datetime = timezone.now() - datetime.timedelta(days=40)
@@ -107,3 +124,48 @@ class EventResultsTest(TestCase):
             send_host_event_results_task()
         self.event.refresh_from_db()
         self.assertIsNone(self.event.results_email_sent_at)
+
+
+class ExportTest(TestCase):
+    """The host dashboard's earnings export — previously a 'coming soon' toast."""
+
+    def setUp(self):
+        self.host = make_verified_host()
+        self.event = make_event(self.host, status=Event.Status.PUBLISHED)
+        self.client = auth_client(self.host)
+
+    def test_earnings_export_returns_a_csv(self):
+        resp = self.client.get("/api/v1/analytics/host/export/csv/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "text/csv")
+        self.assertIn("nexivo-earnings.csv", resp["Content-Disposition"])
+
+    def test_earnings_export_lists_the_hosts_events_and_a_total(self):
+        body = resp_text = self.client.get("/api/v1/analytics/host/export/csv/").content.decode()
+        self.assertIn(self.event.title, body)
+        self.assertIn("TOTAL", body)
+        self.assertIn("Your Earnings", body)
+
+    def test_earnings_export_never_shows_another_hosts_events(self):
+        from django.contrib.auth import get_user_model
+        from accounts.models import HostProfile
+        User = get_user_model()
+        other = User.objects.create_user(
+            email="other@nexivo.test", password="pass",
+            username="otherhost", role=User.Role.HOST,
+        )
+        HostProfile.objects.create(user=other, bank_details_verified=True)
+        make_event(other, title="Someone Else Event", status=Event.Status.PUBLISHED)
+        body = self.client.get("/api/v1/analytics/host/export/csv/").content.decode()
+        self.assertNotIn("Someone Else Event", body)
+
+    def test_signed_out_visitor_gets_nothing(self):
+        from rest_framework.test import APIClient
+        resp = APIClient().get("/api/v1/analytics/host/export/csv/")
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_attendee_export_says_who_checked_in(self):
+        from analytics.services import export_bookings_csv
+        csv_text = export_bookings_csv(self.event)
+        self.assertIn("Checked In", csv_text)
+        self.assertIn("First Check-In", csv_text)

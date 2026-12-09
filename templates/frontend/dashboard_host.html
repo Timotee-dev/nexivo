@@ -296,8 +296,31 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-function exportRevenue() {
-  Toast.gold('Export feature coming soon');
+async function exportRevenue() {
+  // Authenticated download: a plain link would arrive without the token and
+  // come back as a login page instead of a spreadsheet.
+  try {
+    Toast.gold('Preparing your earnings file…');
+    const token = localStorage.getItem('nexivo_access');
+    const res = await fetch('/api/v1/analytics/host/export/csv/', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (res.status === 401) throw new Error('Your session expired — refresh the page.');
+    if (!res.ok) throw new Error('Could not build the file.');
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'nexivo-earnings.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    Toast.success('Downloaded.');
+  } catch (err) {
+    Toast.error(err.message || 'Could not export your earnings.');
+  }
 }
 window.exportRevenue = exportRevenue;
 

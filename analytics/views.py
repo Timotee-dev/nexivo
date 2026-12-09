@@ -48,3 +48,25 @@ class ExportBookingsCSVView(APIView):
         response = HttpResponse(csv_data, content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="bookings-{event.slug}.csv"'
         return response
+
+
+class ExportHostEarningsCSVView(APIView):
+    """
+    GET /api/v1/analytics/host/export/csv/
+
+    Every event this host has run and what each one earned them. Scoped to
+    the requesting host, so it can never return another host's figures.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not request.user.is_host and not request.user.is_super_admin:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only hosts have earnings to export.")
+
+        from analytics.services import export_host_earnings_csv
+        csv_data = export_host_earnings_csv(request.user)
+        response = HttpResponse(csv_data, content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="nexivo-earnings.csv"'
+        return response
