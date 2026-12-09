@@ -6,6 +6,7 @@ once, and neither may block or break publishing.
 import datetime
 from unittest.mock import patch
 
+from django.conf import settings
 from django.test import TestCase
 from django.utils import timezone
 
@@ -255,14 +256,34 @@ class PastEventsTest(TestCase):
         titles = [e["title"] for e in rows(resp)]
         self.assertNotIn("CLOUD 9", titles)
 
-    def test_past_payload_carries_the_numbers_that_prove_it_happened(self):
-        resp = self.client.get("/api/v1/events/past/")
-        row = rows(resp)[0]
-        self.assertEqual(row["tickets_sold_count"], 412)
-        self.assertEqual(row["view_count"], 2180)
+    def test_past_page_shows_no_sales_figures_to_the_public(self):
+        """Visitors see that an event happened, not how it did. Ticket counts
+        are the host's business and stay in the host dashboard."""
+        html = self.client.get("/events/past/").content.decode()
+        self.assertNotIn("tickets sold", html)
+        self.assertNotIn("tickets_sold_count", html)
+        self.assertNotIn("view_count", html)
 
     def test_a_finished_events_own_page_still_opens(self):
         self.assertEqual(self.client.get(f"/events/{self.past.slug}/").status_code, 200)
 
     def test_past_events_page_loads(self):
         self.assertEqual(self.client.get("/events/past/").status_code, 200)
+
+
+class HostDashboardPastSectionTest(TestCase):
+    """A finished event should not sit in the host's live list badged LIVE."""
+
+    def test_dashboard_has_a_past_events_section(self):
+        html = self.client.get("/dashboard/host/").content.decode()
+        self.assertIn('id="host-past-section"', html)
+        self.assertIn('id="host-past-list"', html)
+
+    def test_past_section_points_the_host_at_the_public_page(self):
+        html = self.client.get("/dashboard/host/").content.decode()
+        self.assertIn("/events/past/", html)
+
+    def test_dashboard_js_splits_finished_events_out(self):
+        js = (settings.BASE_DIR / "static" / "js" / "dashboard.js").read_text()
+        self.assertIn("renderPastHostEvents", js)
+        self.assertIn("hasFinished(e.status, e.end_datetime)", js)

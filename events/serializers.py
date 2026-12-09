@@ -107,7 +107,7 @@ class EventListSerializer(serializers.ModelSerializer):
             "host", "category", "banner_image", "city", "state", "country",
             "start_datetime", "end_datetime", "is_featured", "min_price",
             "is_upcoming", "is_sold_out", "tickets_sold_count", "favorite_count",
-            "average_rating", "review_count", "distance_km", "view_count",
+            "average_rating", "review_count", "distance_km",
         ]
         read_only_fields = fields
 

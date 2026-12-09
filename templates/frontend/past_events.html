@@ -7,15 +7,7 @@
   .pe-hero h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin-bottom: 12px; }
   .pe-hero p { color: var(--text-mute); max-width: 60ch; line-height: 1.6; }
 
-  .pe-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-              gap: 1px; background: var(--border); border: 1px solid var(--border);
-              border-radius: var(--radius-lg); overflow: hidden; margin: 32px 0 44px; }
-  .pe-stat { background: var(--surface); padding: 20px 22px; }
-  .pe-stat__n { font-family: var(--font-display); font-size: 2rem; font-weight: 700;
-                color: var(--gold); line-height: 1; font-variant-numeric: tabular-nums; }
-  .pe-stat__l { font-size: .75rem; color: var(--text-mute); margin-top: 6px;
-                letter-spacing: .06em; text-transform: uppercase; }
-
+  
   .pe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; }
   .pe-card { background: var(--surface); border: 1px solid var(--border);
              border-radius: var(--radius-lg); overflow: hidden; text-decoration: none;
@@ -31,9 +23,6 @@
                    text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
   .pe-card__title { font-weight: 700; line-height: 1.3; margin-bottom: 4px; }
   .pe-card__where { color: var(--text-mute); font-size: .8125rem; }
-  .pe-card__foot { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px;
-                   border-top: 1px solid var(--border); font-size: .8125rem; color: var(--text-mute); }
-  .pe-card__foot b { color: var(--text); font-variant-numeric: tabular-nums; }
 
   .pe-empty { text-align: center; padding: 60px 20px; color: var(--text-mute); }
   .pe-cta { margin-top: 56px; border-top: 1px solid var(--border); padding-top: 32px; text-align: center; }
@@ -44,13 +33,6 @@
     <h1 class="font-display">Events we've run</h1>
     <p>Every event below sold its tickets through Nexivo. Real nights, real crowds,
        real money paid out to the people who ran them.</p>
-  </div>
-
-  <div class="pe-stats" id="pe-stats" hidden>
-    <div class="pe-stat"><div class="pe-stat__n" id="st-events">—</div><div class="pe-stat__l">Events hosted</div></div>
-    <div class="pe-stat"><div class="pe-stat__n" id="st-tickets">—</div><div class="pe-stat__l">Tickets sold</div></div>
-    <div class="pe-stat"><div class="pe-stat__n" id="st-hosts">—</div><div class="pe-stat__l">Hosts</div></div>
-    <div class="pe-stat"><div class="pe-stat__n" id="st-views">—</div><div class="pe-stat__l">Event page views</div></div>
   </div>
 
   <div id="pe-grid" class="pe-grid">
@@ -78,14 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    let tickets = 0, views = 0;
-    const hosts = new Set();
-
     grid.innerHTML = events.map(e => {
-      tickets += Number(e.tickets_sold_count || 0);
-      views   += Number(e.view_count || 0);
-      if (e.host && e.host.id) hosts.add(e.host.id);
-
       const when = e.start_datetime
         ? new Date(e.start_datetime).toLocaleDateString('en-NG', { day:'numeric', month:'short', year:'numeric' })
         : '';
@@ -101,19 +76,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="pe-card__date">${esc(when)}</div>
             <div class="pe-card__title">${esc(e.title)}</div>
             ${where ? `<div class="pe-card__where">${esc(where)}</div>` : ''}
-            <div class="pe-card__foot">
-              <span><b>${nf(e.tickets_sold_count)}</b> tickets sold</span>
-              <span><b>${nf(e.view_count)}</b> views</span>
-            </div>
           </div>
         </a>`;
     }).join('');
 
-    document.getElementById('st-events').textContent  = nf(events.length);
-    document.getElementById('st-tickets').textContent = nf(tickets);
-    document.getElementById('st-hosts').textContent   = nf(hosts.size);
-    document.getElementById('st-views').textContent   = nf(views);
-    document.getElementById('pe-stats').hidden = false;
   } catch (err) {
     grid.innerHTML = '<div class="pe-empty">Could not load past events just now.</div>';
   }
