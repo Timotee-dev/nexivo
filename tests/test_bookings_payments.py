@@ -238,10 +238,20 @@ class DuplicateConfirmationTest(TestCase):
             verify_and_finalize_payment(self.payment)
 
     def test_finalizing_twice_sends_one_email(self):
-        with patch("notifications.services.notify_booking_confirmed") as notify:
-            self._finalize()
-            self._finalize()
-        self.assertEqual(notify.call_count, 1)
+        """
+        The confirmation is now queued for the worker rather than sent inside
+        the request, so the guard is that it is QUEUED once — and the task
+        itself refuses to send a second time (test_confirmation_queue.py).
+        captureOnCommitCallbacks runs the on_commit hook that queues it.
+        """
+        with patch("notifications.tasks.send_booking_confirmation_task.delay") as queued:
+            with patch("notifications.services.notify_booking_confirmed") as inline:
+                with self.captureOnCommitCallbacks(execute=True):
+                    self._finalize()
+                    self._finalize()
+        self.assertEqual(queued.call_count, 1)
+        # And nothing was sent inside the web request.
+        inline.assert_not_called()
 
     def test_finalizing_twice_issues_tickets_once(self):
         self._finalize()

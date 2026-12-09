@@ -233,12 +233,14 @@ def confirm_booking(booking: Booking, force_resend: bool = False):
 
     if booking.status == Booking.Status.CONFIRMED:
         if force_resend:
+            # Deliberate resend from the admin: force_resend bypasses the
+            # already-sent guard, which is the whole point of the action.
             try:
-                from notifications.services import notify_booking_confirmed
-                notify_booking_confirmed(booking)
-                logger.info("Re-sent ticket email for %s", booking.booking_reference)
+                from notifications.tasks import queue_booking_confirmation
+                queue_booking_confirmation(booking, force_resend=True)
+                logger.info("Queued ticket email resend for %s", booking.booking_reference)
             except Exception as e:
-                logger.error("Failed to resend booking confirmation email: %s", e)
+                logger.error("Failed to queue booking confirmation resend: %s", e)
         return booking
 
     booking.status = Booking.Status.CONFIRMED
@@ -251,12 +253,15 @@ def confirm_booking(booking: Booking, force_resend: bool = False):
         tickets_sold_count=F("tickets_sold_count") + booking.ticket_count
     )
 
-    # Send confirmation email
+    # Hand the confirmation email to the background worker. Building the
+    # ticket PDFs and calling the mail provider took seconds inside this
+    # request, and with two web workers that was the site's throughput limit.
+    # Queued after commit, and idempotent, so it cannot send twice.
     try:
-        from notifications.services import notify_booking_confirmed
-        notify_booking_confirmed(booking)
+        from notifications.tasks import queue_booking_confirmation
+        queue_booking_confirmation(booking)
     except Exception as e:
-        logger.error("Failed to send booking confirmation email: %s", e)
+        logger.error("Failed to queue booking confirmation email: %s", e)
 
     # Credit marketer commission if event was referred
     try:
