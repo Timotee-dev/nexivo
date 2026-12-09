@@ -132,8 +132,27 @@
     <input type="file" id="banner-file" accept="image/*" style="display:none" onchange="previewBanner(this)">
   </div>
 
-  <!-- ── STEP 4: Review & Publish ─────────────────────────────────── -->
+  <!-- ── STEP 4: Sponsors ────────────────────────────────────────── -->
   <div id="step-4" style="display:none">
+    <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:6px">Sponsors</h2>
+    <p style="color:var(--text-mute);font-size:.9375rem;margin-bottom:22px">
+      Backing your event with money, drinks, prizes or printing? Credit them
+      here and they appear on your event page.
+      <strong>No sponsors? Just press Next.</strong>
+    </p>
+
+    <div id="sponsor-list"></div>
+
+    <button type="button" class="btn btn--outline btn--sm" onclick="addSponsorRow()">+ Add a sponsor</button>
+
+    <p style="color:var(--text-mute);font-size:.8125rem;margin-top:16px;line-height:1.6">
+      You can add, change or remove sponsors any time afterwards from
+      <strong>Manage event</strong>. Logos can be uploaded there too.
+    </p>
+  </div>
+
+  <!-- ── STEP 5: Review & Publish ─────────────────────────────────── -->
+  <div id="step-5" style="display:none">
     <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:20px">Review & Publish</h2>
 
     <div id="review-box" style="background:var(--surface-2);border-radius:var(--radius-lg);padding:24px;margin-bottom:24px"></div>
@@ -198,7 +217,7 @@
 <script>
 // ── State ─────────────────────────────────────────────────────────
 let currentStep = 1;
-const totalSteps = 4;
+const totalSteps = 5;
 
 // How the host wants to launch: live now, or announced only.
 let launchMode = 'publish';
@@ -319,6 +338,63 @@ function getTicketData() {
   }));
 }
 
+
+// ── Sponsors (optional step) ──────────────────────────────────────
+let sponsorSeq = 0;
+
+function addSponsorRow() {
+  const id = ++sponsorSeq;
+  const row = document.createElement('div');
+  row.id = `sponsor-row-${id}`;
+  row.style.cssText = 'border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:12px;background:var(--surface-2)';
+  row.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+      <div class="form-group" style="margin:0">
+        <label class="form-label">Sponsor name *</label>
+        <input class="form-input" id="sp-name-${id}" maxlength="120" placeholder="e.g. Eunice Wears">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label class="form-label">Tier</label>
+        <select class="form-select" id="sp-tier-${id}">
+          <option value="headline">Headline Sponsor</option>
+          <option value="major">Major Sponsor</option>
+          <option value="supporting">Supporting Sponsor</option>
+          <option value="partner" selected>Partner</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0">
+        <label class="form-label">Website or social (optional)</label>
+        <input class="form-input" id="sp-url-${id}" type="url" placeholder="https://">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label class="form-label">One line (optional)</label>
+        <input class="form-input" id="sp-blurb-${id}" maxlength="200" placeholder="What they do">
+      </div>
+    </div>
+    <button type="button" class="btn btn--ghost btn--sm" style="margin-top:10px;color:var(--error)"
+            onclick="document.getElementById('sponsor-row-${id}').remove()">Remove</button>`;
+  document.getElementById('sponsor-list').appendChild(row);
+  document.getElementById(`sp-name-${id}`).focus();
+}
+window.addSponsorRow = addSponsorRow;
+
+function getSponsorData() {
+  const out = [];
+  for (let i = 1; i <= sponsorSeq; i++) {
+    const row = document.getElementById(`sponsor-row-${i}`);
+    if (!row) continue;
+    const name = document.getElementById(`sp-name-${i}`).value.trim();
+    if (!name) continue;                     // a blank row is simply ignored
+    out.push({
+      name,
+      tier: document.getElementById(`sp-tier-${i}`).value,
+      website_url: document.getElementById(`sp-url-${i}`).value.trim(),
+      blurb: document.getElementById(`sp-blurb-${i}`).value.trim(),
+    });
+  }
+  return out;
+}
+
 // ── Step navigation ───────────────────────────────────────────────
 function goStep(direction) {
   if (direction === 1 && !validateStep(currentStep)) return;
@@ -413,6 +489,13 @@ function buildReview() {
     `<tr><td style="padding:6px 0">${t.name}</td><td>₦${t.price.toLocaleString()}</td><td>${t.quantity_total} tickets</td></tr>`
   ).join('');
 
+  // Sponsors are optional, so the row only appears when there are some.
+  const sponsors = getSponsorData();
+  const sponsorRow = sponsors.length
+    ? `<tr><td style="padding:8px 0;color:var(--muted);font-size:.875rem;vertical-align:top">Sponsors</td>
+           <td>${sponsors.map(s => s.name).join(', ')}</td></tr>`
+    : '';
+
   document.getElementById('review-box').innerHTML = `
     <table style="width:100%;border-collapse:collapse">
       <tr><td style="padding:8px 0;color:var(--muted);width:140px;font-size:.875rem">Title</td><td style="font-weight:600">${document.getElementById('f-title').value}</td></tr>
@@ -422,6 +505,7 @@ function buildReview() {
       <tr><td style="padding:8px 0;color:var(--muted);font-size:.875rem">Location</td><td>${location}</td></tr>
       <tr><td style="padding:8px 0;color:var(--muted);font-size:.875rem;vertical-align:top">Tickets</td>
           <td><table style="width:100%">${ticketRows}</table></td></tr>
+      ${sponsorRow}
     </table>`;
 }
 
@@ -526,6 +610,22 @@ async function submitEvent(mode) {
           is_active: true,
         }),
       });
+    }
+
+    // Sponsors, if the host added any. Optional by design: a host with no
+    // sponsors skips the step and nothing is sent. A failure here must never
+    // stop the event going live, so each one is tried on its own.
+    for (const sp of getSponsorData()) {
+      try {
+        await fetch(`/api/v1/events/${event.slug}/sponsors/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ ...sp, is_active: true }),
+        });
+      } catch (e) { /* event still goes live */ }
     }
 
     // Step 3: put it live, or announce it — whichever the host chose.

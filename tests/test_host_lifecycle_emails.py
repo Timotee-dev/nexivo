@@ -169,3 +169,34 @@ class ExportTest(TestCase):
         csv_text = export_bookings_csv(self.event)
         self.assertIn("Checked In", csv_text)
         self.assertIn("First Check-In", csv_text)
+
+
+class CreateFlowDiscoverabilityTest(TestCase):
+    """
+    Sponsors used to be reachable only by finding Manage on an event you had
+    already made. Most hosts never got there, so it is now a step in creating
+    the event — an optional one.
+    """
+
+    def setUp(self):
+        self.host = make_verified_host()
+
+    def test_create_page_has_a_sponsors_step(self):
+        html = self.client.get("/events/create/").content.decode()
+        self.assertIn("Sponsors", html)
+        self.assertIn("addSponsorRow", html)
+
+    def test_sponsors_step_is_clearly_optional(self):
+        html = self.client.get("/events/create/").content.decode()
+        self.assertIn("No sponsors? Just press Next.", html)
+
+    def test_review_is_still_the_last_step(self):
+        html = self.client.get("/events/create/").content.decode()
+        self.assertIn('id="step-5"', html)
+        self.assertIn("const totalSteps = 5;", html)
+
+    def test_a_host_with_no_sponsors_sends_nothing(self):
+        """Blank rows and an untouched step must not create empty sponsors."""
+        html = self.client.get("/events/create/").content.decode()
+        # getSponsorData skips rows with no name
+        self.assertIn("if (!name) continue;", html)

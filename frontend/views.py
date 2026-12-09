@@ -72,7 +72,7 @@ def upcoming_events(request):
 
 def event_create(request):
     return render(request, "frontend/event_create.html", {
-        "steps": ["Event Details", "Ticket Types", "Banner & Gallery", "Review & Publish"]
+        "steps": ["Event Details", "Ticket Types", "Banner & Gallery", "Sponsors", "Review & Publish"]
     })
 
 
