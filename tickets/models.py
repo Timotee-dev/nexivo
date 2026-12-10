@@ -25,15 +25,15 @@ class Ticket(models.Model):
         "bookings.BookingItem", on_delete=models.CASCADE, related_name="tickets"
     )
     event = models.ForeignKey(
-        "events.Event", on_delete=models.CASCADE, related_name="tickets"
+        "events.Event", on_delete=models.PROTECT, related_name="tickets"
     )
     ticket_type = models.ForeignKey(
-        "events.TicketType", on_delete=models.CASCADE, related_name="tickets"
+        "events.TicketType", on_delete=models.PROTECT, related_name="tickets"
     )
 
     # The current holder — initially the purchaser, changes on transfer.
     holder = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="held_tickets"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="held_tickets"
     )
     holder_name = models.CharField(max_length=255)
     holder_email = models.EmailField()

@@ -29,10 +29,10 @@ class Payment(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     booking = models.ForeignKey(
-        "bookings.Booking", on_delete=models.CASCADE, related_name="payments"
+        "bookings.Booking", on_delete=models.PROTECT, related_name="payments"
     )
     customer = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payments"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payments"
     )
 
     gateway = models.CharField(max_length=20, choices=Gateway.choices, db_index=True)

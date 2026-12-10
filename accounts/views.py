@@ -309,6 +309,21 @@ class DeleteAccountView(APIView):
                 token.blacklist()
         except Exception:
             pass
-        # Delete the user
-        user.delete()
+        # Someone who has bought tickets or run paid events can't be erased:
+        # that would delete paid tickets and payment records (and, for a
+        # host, every buyer's booking). Their account is closed instead —
+        # they can't sign in, and the records the money trail needs stay.
+        from django.db.models import ProtectedError
+        from django.db import transaction
+        try:
+            with transaction.atomic():
+                user.delete()
+        except ProtectedError:
+            user.is_active = False
+            user.save(update_fields=["is_active"])
+            return Response(
+                {"detail": "Your account has been closed. Records of tickets "
+                           "and payments are kept so existing tickets stay valid."},
+                status=200,
+            )
         return Response({"detail": "Account deleted successfully."}, status=204)

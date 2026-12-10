@@ -26,10 +26,10 @@ class Booking(models.Model):
     booking_reference = models.CharField(max_length=20, unique=True, db_index=True)
 
     customer = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bookings"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="bookings"
     )
     event = models.ForeignKey(
-        "events.Event", on_delete=models.CASCADE, related_name="bookings"
+        "events.Event", on_delete=models.PROTECT, related_name="bookings"
     )
 
     status = models.CharField(
@@ -109,7 +109,7 @@ class BookingItem(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="items")
     ticket_type = models.ForeignKey(
-        "events.TicketType", on_delete=models.CASCADE, related_name="booking_items"
+        "events.TicketType", on_delete=models.PROTECT, related_name="booking_items"
     )
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)

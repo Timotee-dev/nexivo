@@ -272,6 +272,51 @@ class EventDetailView(generics.RetrieveUpdateDestroyAPIView):
         serializer = self.get_serializer(instance, context={"request": request})
         return Response(serializer.data)
 
+    def destroy(self, request, *args, **kwargs):
+        """
+        An event that has sold tickets cannot be deleted.
+
+        Deleting used to cascade to every booking, ticket and payment record
+        on the event — on 26 Nov that wiped a live event's paid buyers and
+        their tickets had to be rebuilt from Cloudinary. Now the host is told
+        to unpublish instead; buyers keep their tickets and the money trail
+        stays intact. An event with no sales deletes as before, taking its
+        abandoned (never paid) checkouts with it.
+        """
+        from django.db import transaction
+        from django.db.models import ProtectedError
+        from bookings.models import Booking
+        from payments.models import Payment
+
+        instance = self.get_object()
+        paid = (
+            Booking.objects.filter(event=instance, status=Booking.Status.CONFIRMED).exists()
+            or Payment.objects.filter(booking__event=instance,
+                                      status=Payment.Status.SUCCESSFUL).exists()
+        )
+        if paid:
+            return Response(
+                {"detail": "This event has sold tickets, so it can't be deleted — "
+                           "people who paid would lose their tickets. Unpublish it "
+                           "instead, or contact Nexivo support."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        try:
+            with transaction.atomic():
+                unpaid = Booking.objects.filter(event=instance)
+                Payment.objects.filter(booking__in=unpaid).delete()
+                from tickets.models import Ticket
+                Ticket.objects.filter(event=instance).delete()
+                unpaid.delete()
+                self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {"detail": "This event still has ticket records attached, so it "
+                           "can't be deleted. Unpublish it instead."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     def perform_destroy(self, instance):
         AuditLog.objects.create(
             actor=self.request.user, action=AuditLog.Action.EVENT_DELETED,
