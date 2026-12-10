@@ -64,7 +64,7 @@ def expire_stale_bookings_task(self):
 
 
 @app.task(bind=True, max_retries=2)
-def sweep_unconfirmed_payments_task(self):
+def sweep_unconfirmed_payments_task(self, hours=24):
     """
     Safety net for the worst failure this platform has: the customer's money
     leaves their account and no ticket is ever issued.
@@ -101,10 +101,10 @@ def sweep_unconfirmed_payments_task(self):
                 # Old enough that the normal paths have had their chance,
                 # recent enough that we are not re-checking ancient attempts.
                 created_at__lte=now - timedelta(minutes=2),
-                created_at__gte=now - timedelta(hours=24),
+                created_at__gte=now - timedelta(hours=hours),
             )
             .select_related("booking")
-            .order_by("created_at")[:50]
+            .order_by("created_at")[:200]
         )
 
         rescued = 0

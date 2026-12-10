@@ -145,17 +145,13 @@ def queue_booking_confirmation(booking, force_resend=False):
     delay = getattr(settings, "TICKET_EMAIL_WATCHDOG_SECONDS", 90)
 
     def _dispatch():
-        try:
-            send_booking_confirmation_task.delay(booking_id, force_resend=force_resend)
-        except Exception as exc:
-            logger.warning(
-                "Could not queue confirmation for %s (%s) — sending inline",
-                booking_id, exc,
-            )
-            _send_inline(booking_id, force_resend=force_resend)
-            return
+        from notifications.background import run_in_background
+        how = run_in_background(send_booking_confirmation_task, booking_id,
+                                force_resend=force_resend)
 
-        if delay and delay > 0:
+        # Only a queued job can sit unrun; a thread or inline send is already
+        # under way. The scheduler's missing-ticket sweep backs up both.
+        if how == "queued" and delay and delay > 0:
             threading.Thread(
                 target=_watchdog,
                 args=(booking_id, force_resend, sent_at_before, delay),
@@ -195,14 +191,12 @@ def send_host_publish_guide_task(self, event_id):
 
 
 def queue_host_publish_guide(event):
-    """Queued after commit; falls back to inline if the broker is unreachable."""
+    """Runs after commit, in the background (see notifications.background)."""
     event_id = str(event.pk)
 
     def _dispatch():
-        try:
-            send_host_publish_guide_task.delay(event_id)
-        except Exception as exc:
-            logger.warning("Could not queue publish guide for %s (%s)", event_id, exc)
+        from notifications.background import run_in_background
+        run_in_background(send_host_publish_guide_task, event_id)
 
     transaction.on_commit(_dispatch)
 

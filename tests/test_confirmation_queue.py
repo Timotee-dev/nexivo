@@ -89,14 +89,17 @@ class ConfirmationIsQueuedAfterCommitTest(TransactionTestCase):
             items=[{"ticket_type_id": tt.id, "quantity": 1}],
         )
 
-        with patch("notifications.tasks.send_booking_confirmation_task.delay") as delay:
-            with patch("notifications.services.notify_booking_confirmed") as inline:
-                confirm_booking(booking)
+        # With Redis configured, the job is queued after commit and not sent
+        # inside the request.
+        with self.settings(CELERY_ENABLED=True), \
+             patch("notifications.tasks.send_booking_confirmation_task.apply_async") as queue, \
+             patch("notifications.tasks.threading.Thread"), \
+             patch("notifications.services.notify_booking_confirmed") as inline:
+            confirm_booking(booking)
 
-        # Queued, and not sent inside the request.
-        delay.assert_called_once()
+        queue.assert_called_once()
         inline.assert_not_called()
-        self.assertEqual(delay.call_args[0][0], str(booking.id))
+        self.assertEqual(queue.call_args.kwargs["args"][0], str(booking.id))
 
 
 class WorkerDownWatchdogTest(TestCase):
@@ -153,8 +156,8 @@ class WorkerDownWatchdogTest(TestCase):
 
     def test_watchdog_starts_after_a_successful_queue(self):
         from notifications import tasks
-        with self.settings(TICKET_EMAIL_WATCHDOG_SECONDS=90), \
-             patch.object(tasks.send_booking_confirmation_task, "delay"), \
+        with self.settings(TICKET_EMAIL_WATCHDOG_SECONDS=90, CELERY_ENABLED=True), \
+             patch.object(tasks.send_booking_confirmation_task, "apply_async"), \
              patch.object(tasks.threading, "Thread") as thread, \
              self.captureOnCommitCallbacks(execute=True):
             tasks.queue_booking_confirmation(self.booking)
@@ -191,3 +194,62 @@ class SendMissingTicketsCommandTest(TestCase):
             call_command("send_missing_tickets", "--dry-run", stdout=out)
         send.assert_not_called()
         self.assertIn(self.booking.booking_reference, out.getvalue())
+
+
+class NoRedisTest(TestCase):
+    """Production has no Redis. Nothing may wait on a broker that isn't there."""
+    def setUp(self):
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.booking = create_booking(
+            customer=self.cust, event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        self.booking.status = Booking.Status.CONFIRMED
+        self.booking.save(update_fields=["status"])
+
+    def test_without_redis_the_ticket_is_sent_here_and_celery_is_never_touched(self):
+        from notifications import tasks
+        with self.settings(CELERY_ENABLED=False), \
+             patch.object(tasks.send_booking_confirmation_task, "apply_async") as queue, \
+             patch.object(tasks.send_booking_confirmation_task, "delay") as delay, \
+             patch("notifications.services.notify_booking_confirmed") as send, \
+             self.captureOnCommitCallbacks(execute=True):
+            tasks.queue_booking_confirmation(self.booking)
+        queue.assert_not_called()
+        delay.assert_not_called()
+        send.assert_called_once()
+
+    def test_broker_failure_still_sends(self):
+        from notifications import tasks
+        with self.settings(CELERY_ENABLED=True), \
+             patch.object(tasks.send_booking_confirmation_task, "apply_async",
+                          side_effect=ConnectionError("no broker")), \
+             patch("notifications.services.notify_booking_confirmed") as send, \
+             self.captureOnCommitCallbacks(execute=True):
+            tasks.queue_booking_confirmation(self.booking)
+        send.assert_called_once()
+
+    def test_without_inline_mode_it_runs_in_a_thread_not_the_request(self):
+        from notifications import background
+        with self.settings(CELERY_ENABLED=False, BACKGROUND_TASKS_INLINE=False), \
+             patch.object(background.threading, "Thread") as thread:
+            how = background.run_in_background(lambda: None)
+        self.assertEqual(how, "thread")
+        thread.return_value.start.assert_called_once()
+
+
+class SchedulerTest(TestCase):
+    def test_every_job_runs_and_one_failure_does_not_stop_the_rest(self):
+        from django.core.management import call_command
+        from notifications.management.commands import run_scheduler as rs
+        ran = []
+        jobs = [("a", 1, lambda first: ran.append("a")),
+                ("b", 1, lambda first: 1 / 0),
+                ("c", 1, lambda first: ran.append("c"))]
+        with patch.object(rs, "JOBS", jobs):
+            call_command("run_scheduler", "--once")
+        self.assertEqual(ran, ["a", "c"])
+
+    def test_real_jobs_run_cleanly_on_an_empty_database(self):
+        from django.core.management import call_command
+        call_command("run_scheduler", "--once")

@@ -23,12 +23,12 @@ class PublishGuideTest(TestCase):
         self.host = make_verified_host()
         self.event = make_event(self.host, status=Event.Status.DRAFT)
 
-    def test_publishing_queues_the_guide(self):
-        with patch("notifications.tasks.send_host_publish_guide_task.delay") as delay:
+    def test_publishing_sends_the_guide(self):
+        with patch("notifications.services.notify_host_event_published") as send:
             with self.captureOnCommitCallbacks(execute=True):
                 resp = auth_client(self.host).post(f"/api/v1/events/{self.event.slug}/publish/")
         self.assertEqual(resp.status_code, 200)
-        delay.assert_called_once_with(str(self.event.id))
+        send.assert_called_once()
 
     def test_guide_sends_once(self):
         with patch("notifications.services.notify_host_event_published") as send:
