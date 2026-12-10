@@ -97,3 +97,97 @@ class ConfirmationIsQueuedAfterCommitTest(TransactionTestCase):
         delay.assert_called_once()
         inline.assert_not_called()
         self.assertEqual(delay.call_args[0][0], str(booking.id))
+
+
+class WorkerDownWatchdogTest(TestCase):
+    """
+    Redis accepts the job but no worker runs it (stopped, crashed, never
+    redeployed). Before this, the buyer paid and got nothing. The watchdog
+    must send it — and must not send a second one if the worker did.
+    """
+    def setUp(self):
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.booking = create_booking(
+            customer=self.cust, event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        self.booking.status = Booking.Status.CONFIRMED
+        self.booking.save(update_fields=["status"])
+
+    def _watch(self, force=False, before=""):
+        from notifications import tasks
+        with patch.object(tasks, "close_old_connections"):
+            tasks._watchdog(str(self.booking.id), force, before, 0)
+
+    def test_sends_when_the_worker_never_picked_it_up(self):
+        with patch("notifications.services.notify_booking_confirmed") as send:
+            self._watch()
+        send.assert_called_once()
+        self.booking.refresh_from_db()
+        self.assertIsNotNone(self.booking.confirmation_email_sent_at)
+
+    def test_does_nothing_when_the_worker_already_sent_it(self):
+        with patch("notifications.services.notify_booking_confirmed") as send:
+            send_booking_confirmation_task(str(self.booking.id))
+            self._watch()
+        self.assertEqual(send.call_count, 1)
+
+    def test_resend_is_not_doubled_when_the_worker_already_did_it(self):
+        with patch("notifications.services.notify_booking_confirmed") as send:
+            send_booking_confirmation_task(str(self.booking.id))
+            self.booking.refresh_from_db()
+            before = self.booking.confirmation_email_sent_at.isoformat()
+            # worker handles the resend...
+            send_booking_confirmation_task(str(self.booking.id), force_resend=True)
+            # ...so the watchdog, comparing against the old timestamp, skips.
+            self._watch(force=True, before=before)
+        self.assertEqual(send.call_count, 2)
+
+    def test_resend_goes_out_when_the_worker_is_down(self):
+        with patch("notifications.services.notify_booking_confirmed") as send:
+            send_booking_confirmation_task(str(self.booking.id))
+            self.booking.refresh_from_db()
+            before = self.booking.confirmation_email_sent_at.isoformat()
+            self._watch(force=True, before=before)
+        self.assertEqual(send.call_count, 2)
+
+    def test_watchdog_starts_after_a_successful_queue(self):
+        from notifications import tasks
+        with self.settings(TICKET_EMAIL_WATCHDOG_SECONDS=90), \
+             patch.object(tasks.send_booking_confirmation_task, "delay"), \
+             patch.object(tasks.threading, "Thread") as thread, \
+             self.captureOnCommitCallbacks(execute=True):
+            tasks.queue_booking_confirmation(self.booking)
+        thread.assert_called_once()
+        thread.return_value.start.assert_called_once()
+
+
+class SendMissingTicketsCommandTest(TestCase):
+    """Runs on every deploy so tickets stuck while the worker was down go out."""
+    def setUp(self):
+        from django.utils import timezone
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.booking = create_booking(
+            customer=self.cust, event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        self.booking.status = Booking.Status.CONFIRMED
+        self.booking.confirmed_at = timezone.now()
+        self.booking.save(update_fields=["status", "confirmed_at"])
+
+    def test_sends_stuck_tickets_once(self):
+        from django.core.management import call_command
+        from io import StringIO
+        with patch("notifications.services.notify_booking_confirmed") as send:
+            call_command("send_missing_tickets", stdout=StringIO())
+            call_command("send_missing_tickets", stdout=StringIO())
+        send.assert_called_once()
+
+    def test_dry_run_sends_nothing(self):
+        from django.core.management import call_command
+        from io import StringIO
+        out = StringIO()
+        with patch("notifications.services.notify_booking_confirmed") as send:
+            call_command("send_missing_tickets", "--dry-run", stdout=out)
+        send.assert_not_called()
+        self.assertIn(self.booking.booking_reference, out.getvalue())

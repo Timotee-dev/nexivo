@@ -66,6 +66,12 @@ class EventResultsTest(TestCase):
         self.event.end_datetime = timezone.now() - datetime.timedelta(days=1)
         self.event.view_count = 200
         self.event.save(update_fields=["start_datetime", "end_datetime", "view_count"])
+        # The task only sends 08:00-21:00 Lagos time. Pin the hour so these
+        # tests don't fail just because they were run at night.
+        noon = patch("notifications.tasks.timezone.localtime",
+                     return_value=datetime.datetime(2026, 1, 1, 12, 0))
+        noon.start()
+        self.addCleanup(noon.stop)
 
     def test_finished_event_gets_a_summary(self):
         with patch("notifications.services.notify_host_event_results") as send:

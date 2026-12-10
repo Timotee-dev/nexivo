@@ -321,6 +321,10 @@ CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_WORKER_MAX_TASKS_PER_CHILD = 50
 
+# If the Celery worker hasn't sent a paid ticket within this many seconds, the
+# web process sends it itself. 0 turns the watchdog off.
+TICKET_EMAIL_WATCHDOG_SECONDS = config("TICKET_EMAIL_WATCHDOG_SECONDS", default=90, cast=int)
+
 # ── API Docs (drf-spectacular) ─────────────────────────────────────────────
 SPECTACULAR_SETTINGS = {
     "TITLE": "Nexivo API",

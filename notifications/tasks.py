@@ -8,16 +8,22 @@ now gets their confirmation page immediately and this runs behind it.
 """
 
 import logging
+import threading
+import time
 
 from celery import shared_task
-from django.db import transaction
+from django.conf import settings
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 logger = logging.getLogger("nexivo")
 
+# Sentinel for send_booking_confirmation_task's only_if_sent_at: "no condition".
+_ANY = "__any__"
+
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=30)
-def send_booking_confirmation_task(self, booking_id, force_resend=False):
+def send_booking_confirmation_task(self, booking_id, force_resend=False, only_if_sent_at=_ANY):
     """
     Send one booking's confirmation email with its ticket PDFs.
 
@@ -34,6 +40,15 @@ def send_booking_confirmation_task(self, booking_id, force_resend=False):
                 .select_related("event", "customer")
                 .get(pk=booking_id)
             )
+
+            # Used by the watchdog on a deliberate resend: send only if nobody
+            # has sent since the resend was asked for (checked under the lock,
+            # so the worker and the watchdog cannot both send).
+            if only_if_sent_at != _ANY:
+                current = booking.confirmation_email_sent_at
+                current = current.isoformat() if current else ""
+                if current != only_if_sent_at:
+                    return "already_sent"
 
             if booking.confirmation_email_sent_at and not force_resend:
                 logger.info(
@@ -72,15 +87,62 @@ def send_booking_confirmation_task(self, booking_id, force_resend=False):
         raise self.retry(exc=exc)
 
 
+def _send_inline(booking_id, **kwargs):
+    try:
+        return send_booking_confirmation_task(booking_id, **kwargs)
+    except Exception as exc:
+        logger.error("Inline confirmation failed for %s: %s", booking_id, exc)
+
+
+def _watchdog(booking_id, force_resend, sent_at_before, delay):
+    """
+    The queue only proves Redis took the job, not that a worker will run it.
+    If the worker is stopped or crashed the job waits forever and the buyer,
+    who has paid, never gets a ticket. So the web process checks back and
+    sends it itself if nothing has gone out by then. The task is idempotent
+    under a row lock, so this cannot produce a second email.
+    """
+    from bookings.models import Booking
+
+    time.sleep(delay)
+    close_old_connections()
+    try:
+        sent_at = (
+            Booking.objects.filter(pk=booking_id)
+            .values_list("confirmation_email_sent_at", flat=True)
+            .first()
+        )
+        sent_iso = sent_at.isoformat() if sent_at else ""
+        if force_resend:
+            if sent_iso != sent_at_before:
+                return
+            logger.warning("Resend for %s not picked up by the worker — sending inline", booking_id)
+            _send_inline(booking_id, force_resend=True, only_if_sent_at=sent_at_before)
+        else:
+            if sent_at:
+                return
+            logger.warning("Ticket email for %s not picked up by the worker — sending inline", booking_id)
+            _send_inline(booking_id)
+    except Exception as exc:
+        logger.error("Ticket watchdog failed for %s: %s", booking_id, exc)
+    finally:
+        close_old_connections()
+
+
 def queue_booking_confirmation(booking, force_resend=False):
     """
     Hand the confirmation to the worker once the surrounding transaction has
     committed — otherwise the worker can look the booking up before it exists.
 
-    Falls back to sending inline if the queue cannot be reached, so a broker
-    outage still gets the customer their ticket.
+    Two safety nets, because a paid customer without a ticket is the worst
+    failure this site has:
+      * the queue can't be reached  -> send inline right away
+      * the queue took it but no worker ran it in time -> the watchdog sends it
     """
     booking_id = str(booking.pk)
+    sent = booking.confirmation_email_sent_at
+    sent_at_before = sent.isoformat() if sent else ""
+    delay = getattr(settings, "TICKET_EMAIL_WATCHDOG_SECONDS", 90)
 
     def _dispatch():
         try:
@@ -90,12 +152,16 @@ def queue_booking_confirmation(booking, force_resend=False):
                 "Could not queue confirmation for %s (%s) — sending inline",
                 booking_id, exc,
             )
-            try:
-                send_booking_confirmation_task(booking_id, force_resend=force_resend)
-            except Exception as inner:
-                logger.error(
-                    "Inline confirmation also failed for %s: %s", booking_id, inner
-                )
+            _send_inline(booking_id, force_resend=force_resend)
+            return
+
+        if delay and delay > 0:
+            threading.Thread(
+                target=_watchdog,
+                args=(booking_id, force_resend, sent_at_before, delay),
+                daemon=True,
+                name=f"ticket-watchdog-{booking_id}",
+            ).start()
 
     transaction.on_commit(_dispatch)
 
