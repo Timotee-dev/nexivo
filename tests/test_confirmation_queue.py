@@ -253,3 +253,86 @@ class SchedulerTest(TestCase):
     def test_real_jobs_run_cleanly_on_an_empty_database(self):
         from django.core.management import call_command
         call_command("run_scheduler", "--once")
+
+
+class RejectedEmailIsNotMarkedSentTest(TestCase):
+    """A ticket email Brevo rejects, or a send that dies half-way, must leave
+    the booking unsent so the sweep retries it — never marked 'sent'."""
+    def setUp(self):
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.booking = create_booking(
+            customer=self.cust, event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        self.booking.status = Booking.Status.CONFIRMED
+        self.booking.save(update_fields=["status"])
+
+    def test_brevo_rejection_leaves_it_unsent(self):
+        with patch("notifications.channels.email_channel.send_email",
+                   return_value=(False, "daily limit reached")), \
+             patch.object(send_booking_confirmation_task, "retry",
+                          side_effect=RuntimeError("retry")):
+            with self.assertRaises(RuntimeError):
+                send_booking_confirmation_task(str(self.booking.id))
+        self.booking.refresh_from_db()
+        self.assertIsNone(self.booking.confirmation_email_sent_at)
+
+    def test_accepted_email_is_marked_sent(self):
+        with patch("notifications.channels.email_channel.send_email",
+                   return_value=(True, None)) as send:
+            self.assertEqual(send_booking_confirmation_task(str(self.booking.id)), "sent")
+        send.assert_called_once()
+        self.booking.refresh_from_db()
+        self.assertIsNotNone(self.booking.confirmation_email_sent_at)
+
+    def test_ticket_goes_out_even_if_buyer_turned_notifications_off(self):
+        from notifications.services import _get_preference
+        pref = _get_preference(self.cust)
+        pref.email_enabled = False
+        pref.save()
+        with patch("notifications.channels.email_channel.send_email",
+                   return_value=(True, None)) as send:
+            send_booking_confirmation_task(str(self.booking.id))
+        send.assert_called_once()
+
+
+class ResendUnverifiedTicketsTest(TestCase):
+    """Marked sent in Nexivo but Brevo never got it -> resend. Brevo has it -> leave alone."""
+    def setUp(self):
+        import datetime
+        from django.utils import timezone
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.event.end_datetime = timezone.now() + datetime.timedelta(days=5)
+        self.event.save(update_fields=["end_datetime"])
+        self.booking = create_booking(
+            customer=self.cust, event_id=self.event.id,
+            items=[{"ticket_type_id": self.tt.id, "quantity": 1}],
+        )
+        self.booking.status = Booking.Status.CONFIRMED
+        self.booking.confirmed_at = timezone.now()
+        self.booking.confirmation_email_sent_at = timezone.now()
+        self.booking.save(update_fields=["status", "confirmed_at", "confirmation_email_sent_at"])
+
+    def _run(self, brevo_events):
+        from io import StringIO
+        from django.core.management import call_command
+        resp = type("R", (), {"status_code": 200, "json": lambda s: {"events": brevo_events}, "text": ""})()
+        out = StringIO()
+        with self.settings(BREVO_API_KEY="k"), \
+             patch("notifications.management.commands.resend_unverified_tickets.requests.get",
+                   return_value=resp), \
+             patch("notifications.channels.email_channel.send_email",
+                   return_value=(True, None)) as send:
+            call_command("resend_unverified_tickets", stdout=out)
+        return send, out.getvalue()
+
+    def test_resends_when_brevo_never_received_it(self):
+        send, out = self._run([])
+        send.assert_called_once()
+        self.assertIn("1 resent", out)
+
+    def test_leaves_it_alone_when_brevo_has_it(self):
+        send, out = self._run([{"event": "requests",
+                                "subject": f"Booking confirmed — {self.event.title}"}])
+        send.assert_not_called()
+        self.assertIn("1 confirmed delivered", out)

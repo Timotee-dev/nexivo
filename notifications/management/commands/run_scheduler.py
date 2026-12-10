@@ -11,6 +11,7 @@ skips work already done:
   * check pending payments with Paystack, confirm the ones it says are paid
   * release ticket reservations that expired unpaid
   * send ticket emails that never went out
+  * ask Brevo whether upcoming buyers really got theirs; resend if not
   * send hosts their results summary
 
 Deliberately NOT here: event reminders (not yet idempotent — would email a
@@ -45,6 +46,14 @@ def _missing_tickets(first_run):
     return out.getvalue().strip().splitlines()[-1]
 
 
+def _verify_with_brevo(first_run):
+    from django.core.management import call_command
+    from io import StringIO
+    out = StringIO()
+    call_command("resend_unverified_tickets", stdout=out)
+    return out.getvalue().strip().splitlines()[-1]
+
+
 def _host_results(first_run):
     from notifications.tasks import send_host_event_results_task
     return f"results sent {send_host_event_results_task()}"
@@ -56,6 +65,8 @@ JOBS = [
     ("sweep-payments", 120, _sweep_payments),
     ("expire-reservations", 120, _expire_reservations),
     ("missing-tickets", 300, _missing_tickets),
+    # Asks Brevo whether each upcoming buyer really received their ticket.
+    ("verify-with-brevo", 6 * 3600, _verify_with_brevo),
     ("host-results", 3600, _host_results),
 ]
 

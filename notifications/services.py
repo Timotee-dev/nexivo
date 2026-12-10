@@ -114,39 +114,54 @@ def notify_booking_confirmed(booking):
         except Exception as e:
             logger.warning("Could not attach PDF for ticket %s: %s", t.ticket_code, e)
 
-    pref = _get_preference(booking.customer)
-    if pref.email_enabled and booking.customer.email:
-        from django.template.loader import render_to_string
-        from django.utils.html import strip_tags
-        from notifications.channels.email_channel import send_email as _send
-        full_ctx = {"frontend_url": __import__("django.conf", fromlist=["settings"]).settings.FRONTEND_URL, **ctx}
-        html = render_to_string("emails/booking_confirmation.html", full_ctx)
-        _send(
-            to_email=booking.customer.email,
-            subject=f"Booking confirmed — {booking.event.title}",
-            body=strip_tags(html),
-            html_body=html,
-            attachments=attachments,
-        )
+    # The ticket email is not a marketing message: it goes to every buyer,
+    # whatever their notification settings, and a rejection by the mail
+    # provider is an error — the caller must not record it as sent.
+    if not booking.customer.email:
+        raise RuntimeError(f"Booking {booking.booking_reference} has no email address")
 
-    # In-app notification
-    Notification.objects.create(
-        recipient=booking.customer,
-        channel=Notification.Channel.IN_APP,
-        event_type=Notification.EventType.BOOKING_CONFIRMATION,
+    from django.template.loader import render_to_string
+    from django.utils.html import strip_tags
+    from notifications.channels.email_channel import send_email as _send
+    full_ctx = {"frontend_url": __import__("django.conf", fromlist=["settings"]).settings.FRONTEND_URL, **ctx}
+    html = render_to_string("emails/booking_confirmation.html", full_ctx)
+    ok, err = _send(
+        to_email=booking.customer.email,
         subject=f"Booking confirmed — {booking.event.title}",
-        body=f"Your booking {booking.booking_reference} for {booking.event.title} is confirmed.",
-        status=Notification.Status.SENT,
+        body=strip_tags(html),
+        html_body=html,
+        attachments=attachments,
     )
-
-    # WhatsApp
-    pref2 = _get_preference(booking.customer)
-    if pref2.whatsapp_enabled and booking.customer.phone_number:
-        from notifications.channels.whatsapp_channel import send_whatsapp
-        send_whatsapp(
-            to_phone=booking.customer.phone_number,
-            message=f"✅ Booking confirmed! {booking.event.title} · Ref: {booking.booking_reference}",
+    if not ok:
+        raise RuntimeError(
+            f"Ticket email for {booking.booking_reference} to {booking.customer.email} "
+            f"was not accepted: {err}"
         )
+
+    # Extras. The email has gone, so a failure here must not make the caller
+    # think it hasn't (that would send the buyer a second copy).
+    try:
+        Notification.objects.create(
+            recipient=booking.customer,
+            channel=Notification.Channel.IN_APP,
+            event_type=Notification.EventType.BOOKING_CONFIRMATION,
+            subject=f"Booking confirmed — {booking.event.title}",
+            body=f"Your booking {booking.booking_reference} for {booking.event.title} is confirmed.",
+            status=Notification.Status.SENT,
+        )
+    except Exception as e:
+        logger.warning("In-app notification failed for %s: %s", booking.booking_reference, e)
+
+    try:
+        pref2 = _get_preference(booking.customer)
+        if pref2.whatsapp_enabled and booking.customer.phone_number:
+            from notifications.channels.whatsapp_channel import send_whatsapp
+            send_whatsapp(
+                to_phone=booking.customer.phone_number,
+                message=f"✅ Booking confirmed! {booking.event.title} · Ref: {booking.booking_reference}",
+            )
+    except Exception as e:
+        logger.warning("WhatsApp notification failed for %s: %s", booking.booking_reference, e)
 
 
 def notify_payment_successful(payment):

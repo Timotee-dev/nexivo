@@ -33,6 +33,13 @@ def send_booking_confirmation_task(self, booking_id, force_resend=False, only_if
     """
     from bookings.models import Booking
 
+    # The row stays locked for the whole send and is only marked sent once
+    # the mail provider has accepted the email. Marking it first (as before)
+    # meant a send that died half-way — a killed request, a rejected email —
+    # was recorded as sent, and no sweep would ever retry it. Now a failure
+    # rolls the transaction back, the booking stays unsent, and the
+    # scheduler's missing-ticket sweep picks it up. The lock still stops two
+    # senders running at once: the second waits, then sees it was sent.
     try:
         with transaction.atomic():
             booking = (
@@ -42,8 +49,7 @@ def send_booking_confirmation_task(self, booking_id, force_resend=False, only_if
             )
 
             # Used by the watchdog on a deliberate resend: send only if nobody
-            # has sent since the resend was asked for (checked under the lock,
-            # so the worker and the watchdog cannot both send).
+            # has sent since the resend was asked for.
             if only_if_sent_at != _ANY:
                 current = booking.confirmation_email_sent_at
                 current = current.isoformat() if current else ""
@@ -64,27 +70,21 @@ def send_booking_confirmation_task(self, booking_id, force_resend=False, only_if
                 )
                 return "not_confirmed"
 
-            # Claim it before sending. If the send then fails we clear it
-            # again below, so a retry can pick it up.
+            from notifications.services import notify_booking_confirmed
+            notify_booking_confirmed(booking)
+
             booking.confirmation_email_sent_at = timezone.now()
             booking.save(update_fields=["confirmation_email_sent_at"])
 
     except Booking.DoesNotExist:
         logger.error("Booking %s not found — cannot send confirmation", booking_id)
         return "missing"
-
-    try:
-        from notifications.services import notify_booking_confirmed
-        notify_booking_confirmed(booking)
-        logger.info("Sent booking confirmation for %s", booking.booking_reference)
-        return "sent"
     except Exception as exc:
-        # Release the claim so the retry actually sends.
-        Booking.objects.filter(pk=booking_id).update(confirmation_email_sent_at=None)
-        logger.error(
-            "Failed to send booking confirmation for %s: %s", booking_id, exc
-        )
+        logger.error("Failed to send booking confirmation for %s: %s", booking_id, exc)
         raise self.retry(exc=exc)
+
+    logger.info("Sent booking confirmation for %s", booking.booking_reference)
+    return "sent"
 
 
 def _send_inline(booking_id, **kwargs):
