@@ -311,8 +311,14 @@ const EventDetail = (() => {
           </div>
           <div class="form-group" style="margin-bottom:20px">
             <label class="form-label">Email Address *</label>
-            <input class="form-input" id="guest-email" type="email" placeholder="you@example.com">
+            <input class="form-input" id="guest-email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
             <p class="text-muted" style="font-size:.8125rem;margin-top:4px">Your QR code ticket will be sent here</p>
+          </div>
+          <div class="form-group" style="margin-bottom:20px">
+            <label class="form-label">Confirm Email Address *</label>
+            <input class="form-input" id="guest-email-confirm" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your email again"
+              onpaste="return false" ondrop="return false">
+            <p class="text-muted" style="font-size:.8125rem;margin-top:4px">Type it again — a wrong email means your ticket can't reach you</p>
           </div>
           <p id="guest-error" style="color:var(--error);font-size:.875rem;margin-bottom:12px;display:none"></p>
           <button class="btn btn--gold btn--full" id="guest-proceed-btn" onclick="proceedAsGuest()">Continue to Payment 🔒</button>
@@ -329,6 +335,25 @@ const EventDetail = (() => {
     modal._items = items;
   }
 
+  // Common misspellings of the email providers Nigerian buyers use. Returns
+  // the corrected address, or null if the domain looks fine.
+  function emailDomainTypo(email) {
+    const at = email.lastIndexOf('@');
+    const local = email.slice(0, at), domain = email.slice(at + 1).toLowerCase();
+    const fixes = {
+      'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com',
+      'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com',
+      'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.cm': 'gmail.com',
+      'gmail.om': 'gmail.com', 'gmail.comm': 'gmail.com', 'gmali.com': 'gmail.com',
+      'gmailcom': 'gmail.com', 'gmail.coom': 'gmail.com', 'g.mail.com': 'gmail.com',
+      'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com',
+      'yhoo.com': 'yahoo.com', 'yahoo.co': 'yahoo.com',
+      'hotmial.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'hotmai.com': 'hotmail.com',
+      'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'icloud.con': 'icloud.com',
+    };
+    return fixes[domain] ? `${local}@${fixes[domain]}` : null;
+  }
+
   window.proceedAsGuest = async function proceedAsGuest() {
     const firstName = document.getElementById('guest-firstname').value.trim();
     const lastName = document.getElementById('guest-lastname').value.trim();
@@ -341,8 +366,20 @@ const EventDetail = (() => {
       errEl.style.display = '';
       return;
     }
-    if (!email.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       errEl.textContent = 'Please enter a valid email address.';
+      errEl.style.display = '';
+      return;
+    }
+    const confirmEmail = document.getElementById('guest-email-confirm').value.trim();
+    if (email.toLowerCase() !== confirmEmail.toLowerCase()) {
+      errEl.textContent = "The two emails don't match. Check them — your ticket goes to this address.";
+      errEl.style.display = '';
+      return;
+    }
+    const typo = emailDomainTypo(email);
+    if (typo) {
+      errEl.textContent = `Did you mean ${typo}? Please correct your email — your ticket goes to this address.`;
       errEl.style.display = '';
       return;
     }
