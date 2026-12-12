@@ -259,6 +259,7 @@ class AuditLog(models.Model):
         PAYOUT_PROCESSED = "payout_processed", "Payout Processed"
         DISPUTE_RESOLVED = "dispute_resolved", "Dispute Resolved"
         SETTINGS_CHANGED = "settings_changed", "Settings Changed"
+        COMPLIMENTARY_ISSUED = "complimentary_issued", "Complimentary Tickets Issued"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

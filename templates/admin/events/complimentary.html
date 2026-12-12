@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> ›
+  <a href="{% url 'admin:events_event_changelist' %}">Events</a> ›
+  <a href="{% url 'admin:events_event_change' event.pk %}">{{ event.title }}</a> ›
+  Complimentary tickets
+</div>
+{% endblock %}
+{% block content %}
+<div id="content-main" style="max-width:760px">
+  <p>Issue free tickets for <strong>{{ event.title }}</strong>. Each person gets a real ticket with its own QR code by email, and it scans at the gate like any paid ticket. Recorded as ₦0 bookings and written to the audit log under your name. Only super-admins can see this page.</p>
+
+  {% if errors %}
+  <ul class="errorlist">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <form method="post">{% csrf_token %}
+    <fieldset class="module aligned">
+      <div class="form-row">
+        <label class="required" for="ticket_type">Ticket tier</label>
+        <select name="ticket_type" id="ticket_type" required>
+          <option value="">— choose —</option>
+          {% for t in tiers %}
+          <option value="{{ t.pk }}" {% if tier_id == t.pk|stringformat:"s" %}selected{% endif %}>
+            {{ t.name }} — ₦{{ t.price|floatformat:0 }} — {{ t.quantity_remaining }} left{% if not t.is_active %} (closed to public){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="required" for="recipients">Recipients</label>
+        <textarea name="recipients" id="recipients" rows="14" cols="70" required
+          placeholder="Timothy Arifalo, arifalotimothy@gmail.com&#10;Enoch Adeyemi, enoch.epersonal@gmail.com&#10;Tolu Bello, tolu@gmail.com, 2">{{ recipients }}</textarea>
+        <div class="help">One person per line: <code>Name, email</code>. Add <code>, 2</code> at the end to give someone more than one ticket. Max 100 tickets per run. Check the emails carefully: the ticket goes exactly where you type.</div>
+      </div>
+      <div class="form-row">
+        <label for="note">Note (optional)</label>
+        <input type="text" name="note" id="note" size="70" value="{{ note }}" placeholder="e.g. Agreed with Assurance on 12 Dec">
+        <div class="help">Saved with each booking and in the audit log.</div>
+      </div>
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" class="default" value="Issue tickets and email them">
+    </div>
+  </form>
+</div>
+{% endblock %}

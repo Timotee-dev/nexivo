@@ -253,8 +253,73 @@ class EventAdmin(admin.ModelAdmin):
     inlines = [TicketTypeInline, EventGalleryInline]
     actions = [
         "suspend_events", "feature_events", "unfeature_events",
-        "recover_tickets_from_cloudinary",
+        "recover_tickets_from_cloudinary", "issue_complimentary_tickets",
     ]
+
+    def get_actions(self, request):
+        # Complimentary tickets are a super-admin-only tool.
+        actions = super().get_actions(request)
+        if not request.user.is_superuser:
+            actions.pop("issue_complimentary_tickets", None)
+        return actions
+
+    def get_urls(self):
+        from django.urls import path
+        return [
+            path("<uuid:event_id>/complimentary/",
+                 self.admin_site.admin_view(self.complimentary_view),
+                 name="events_event_complimentary"),
+        ] + super().get_urls()
+
+    @admin.action(description="🎟 Issue complimentary tickets (super-admin only)")
+    def issue_complimentary_tickets(self, request, queryset):
+        from django.shortcuts import redirect
+        if queryset.count() != 1:
+            self.message_user(request, "Select exactly one event.", level="error")
+            return None
+        return redirect("admin:events_event_complimentary", event_id=queryset.first().pk)
+
+    def complimentary_view(self, request, event_id):
+        from django.contrib import messages
+        from django.core.exceptions import PermissionDenied, ValidationError
+        from django.shortcuts import get_object_or_404, redirect, render
+        from bookings.complimentary import issue_complimentary_tickets, parse_recipients
+
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        event = get_object_or_404(Event, pk=event_id)
+        tiers = list(event.ticket_types.order_by("price"))
+        ctx = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta, "event": event, "tiers": tiers,
+            "title": f"Complimentary tickets — {event.title}",
+            "recipients": "", "note": "", "tier_id": "", "errors": [],
+        }
+        if request.method == "POST":
+            ctx.update(recipients=request.POST.get("recipients", ""),
+                       note=request.POST.get("note", "").strip(),
+                       tier_id=request.POST.get("ticket_type", ""))
+            tier = next((t for t in tiers if str(t.pk) == ctx["tier_id"]), None)
+            try:
+                if tier is None:
+                    raise ValidationError("Choose a ticket tier.")
+                people = parse_recipients(ctx["recipients"])
+                bookings = issue_complimentary_tickets(
+                    issued_by=request.user, ticket_type=tier,
+                    recipients=people, note=ctx["note"],
+                )
+            except ValidationError as e:
+                ctx["errors"] = e.messages
+            else:
+                n = sum(p[3] for p in people)
+                messages.success(
+                    request,
+                    f"Issued {n} complimentary {tier.name} ticket(s) to {len(bookings)} people: "
+                    + ", ".join(b.booking_reference for b in bookings)
+                    + ". Ticket emails are on their way.",
+                )
+                return redirect("admin:bookings_booking_changelist")
+        return render(request, "admin/events/complimentary.html", ctx)
 
     @admin.action(description="Suspend selected events")
     def suspend_events(self, request, queryset):
