@@ -19,7 +19,7 @@ Live at **[nexivo.com.ng](https://nexivo.com.ng)**. Built by Nexora.
 - Sign in with email and password, Google or Apple
 
 ### Hosts
-- Sign up, then add bank details as step 2; bank details are verified with Paystack and a payout subaccount is created
+- Sign up, then add bank details as step 2; Nexivo creates the host's Paystack payout subaccount from them (Paystack rejects an invalid account)
 - Create an event in steps: details, ticket tiers, sponsors (optional, skippable), then publish now or save as upcoming
 - Get paid automatically: each sale is split at payment time through the host's Paystack subaccount, so the host's 95% goes straight to their bank
 - **Manage page** per event (`/dashboard/events/<slug>/manage/`): edit details, add or close tiers, change quantities, edit sponsors
