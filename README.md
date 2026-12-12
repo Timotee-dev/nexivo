@@ -195,6 +195,24 @@ Secrets live only in Render's Environment tab and your local `.env`. Never commi
 
 ---
 
+## Recent updates
+
+**December 2026**
+
+- **11 Dec**: Guest checkout asks for the email twice (no pasting) and catches typos like `gmial.com` before payment.
+- **10 Dec**: Ticket delivery rebuilt to work without Redis or a worker. Tickets are marked sent only once Brevo accepts them, and a Brevo cross-check runs every 6 h. The scheduler (Paystack check, expired reservations, missing tickets, host results) runs beside the website. Paid bookings can no longer be deleted with their event or user.
+- **9 Dec**: Past events page (photos only, no public sales figures) and a past-events section in the host dashboard. Finished events stop showing as LIVE. Advertise added to the nav and mobile menu. Sponsors became a step when creating an event. Host emails: a "how to sell out" guide on publish and a results summary after the event. Earnings export and check-in columns for hosts. Bank details became step 2 of host signup.
+- **8 Dec**: Host event manage page (edit event, tiers, sponsors). Paid advertising section. The "From ₦" price ignores closed tiers. The sticky ticket bar no longer covers checkout.
+- **7 Dec**: NIN verification removed; hosts sell once their bank details are verified. Sponsor credits on event pages. Duplicate ticket emails fixed.
+- **5–6 Dec**: Working light mode. Hosts can publish immediately or save as upcoming. Live events shown first on the home page. Payment sweeper and checkout fixes.
+- **1–3 Dec**: One-click publish. Host share shown as 95% with an earnings breakdown.
+
+**November 2026**
+
+- **25–27 Nov**: Ticket recovery from Cloudinary (used to rebuild Cloud 9's tickets). Fixed "sold out" showing when seats were only held by abandoned checkouts. Fixed a guest-checkout crash. Restored the UPCOMING event status.
+
+---
+
 ## Admin quick reference
 
 | Task | Where |
