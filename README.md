@@ -1,6 +1,6 @@
 # Nexivo
 
-Event ticketing for the Nigerian market. Hosts list events and sell tickets; buyers pay with Paystack and get a QR-code ticket by email, which is scanned at the gate.
+Event ticketing for the Nigerian market. Hosts list events and sell tickets; buyers pay with Paystack and get a QR-code ticket by email, which is scanned at the gate. Promoters (affiliates) and marketers earn commission for bringing in buyers and hosts.
 
 Live at **[nexivo.com.ng](https://nexivo.com.ng)**. Built by Nexora.
 
@@ -8,24 +8,58 @@ Live at **[nexivo.com.ng](https://nexivo.com.ng)**. Built by Nexora.
 
 ## What it does
 
-**For buyers**
-- Browse and search events, buy tickets with or without an account (guest checkout)
+### Buyers
+- Browse live, upcoming and past events; search and filter
+- Buy tickets with an account or as a guest. Guest checkout asks for the email twice (no pasting) and catches typos like `gmial.com` before payment
 - Pay with Paystack; the ticket (PDF + QR code) arrives by email within seconds
-- Guest checkout asks for the email twice and catches common typos (`gmial.com`, `gmail.con`) before payment
-- "My Tickets" page for account holders
+- Coupon codes at checkout
+- Customer dashboard (`/dashboard/customer/`): my tickets, bookings, favourite events, hosts I follow, notifications, profile
+- Request a refund; open a dispute and message the host or admin about it
+- Review an event after attending (hosts can reply; anyone can flag a review)
+- Sign in with email and password, Google or Apple
 
-**For hosts**
-- Sign up, add bank details, create events with ticket tiers, sponsors, coupons
-- Get paid automatically: every sale is split at payment time through a Paystack subaccount, so the host's share goes straight to their bank
-- Dashboard with sales, revenue export, attendee list, past events
-- Gate check-in page at `/checkin/<event-slug>/` (camera QR scanning, no login needed)
-- Publish guide email when an event goes live, results summary after it ends
+### Hosts
+- Sign up, then add bank details as step 2; bank details are verified with Paystack and a payout subaccount is created
+- Create an event in steps: details, ticket tiers, sponsors (optional, skippable), then publish now or save as upcoming
+- Get paid automatically: each sale is split at payment time through the host's Paystack subaccount, so the host's 95% goes straight to their bank
+- **Manage page** per event (`/dashboard/events/<slug>/manage/`): edit details, add or close tiers, change quantities, edit sponsors
+- Host dashboard: live events, past events (with ticket counts, visible only to the host), tickets sold, earnings, payouts, refunds, coupons, profile, bank account
+- Analytics per event and overall, with **CSV export** (attendees, earnings)
+- **Gate scanner**: in-dashboard QR scanner (`/dashboard/scanner/`) plus a no-login check-in page (`/checkin/<slug>/`) for door staff
+- Approve or decline refund requests
+- **Affiliate programme** per event (see below)
+- Emails: a "how to sell out" guide when an event is published, and a results summary after it ends
 
-**For the platform**
-- 5% commission per sale (set in `PlatformSettings` in the admin)
-- Paid advertising slots (`/advertise/`), paid in full to the platform account and approved by an admin before going live
-- Past events page showing events that happened (no sales figures shown to the public)
-- Affiliates / marketers with referral tracking
+### Event affiliates (promoters for a specific event)
+- A host invites promoters for one event at `/dashboard/events/<slug>/affiliates/` and sets the commission rate (e.g. 10% of each ticket)
+- Each affiliate gets a referral code and link; sales through it are tracked automatically
+- Commission is credited to the affiliate's wallet the moment a referred ticket is paid
+- Affiliates see their sales and earnings at `/affiliate/<id>/`, add a bank account, and **withdraw** (minimum ₦100) by Paystack transfer
+- Registered users or anyone with just a name, email and phone can be affiliates
+
+### Marketers (people who bring hosts to Nexivo)
+- Anyone can register as a marketer and gets a code starting `NXM…`
+- When a host creates an event with a marketer's code, the marketer earns **10% of Nexivo's 5% cut** on every ticket that event sells, for as long as it sells
+- Marketer dashboard (`/dashboard/marketer/`): referred events, commissions, wallet balance, withdrawal history
+- Add a bank account and **withdraw** (minimum ₦100) by Paystack transfer
+
+### Advertising
+- Businesses buy ad slots at `/advertise/`: upload an image, link and caption, choose the number of days, pay with Paystack
+- The price is calculated on the server (`ADS_RATE_PER_DAY`), and underpayments are refused
+- Each ad goes into an admin approval queue before it shows on the site
+- Ad money goes 100% to the platform account (no split)
+
+### Platform / admin
+- 5% commission per sale, set in **Platform settings** in the admin
+- Admin dashboard (`/admin-dashboard/`) with platform-wide analytics
+- Django admin (`/admin/`): users, events, bookings, payments, ads, payouts, coupons, reviews, disputes
+- Payout ledger with hold and release per payout
+- Review moderation (flagged reviews) and dispute resolution
+- Past events page (`/events/past/`) showing event photos only, no sales figures
+- Help centre, contact, terms and privacy pages
+- Installable as an app on phones (PWA: `manifest.json` + service worker)
+- Security: login lockout after repeated failures (django-axes), optional CAPTCHA, JWT with token blacklist, host bank account numbers encrypted in the database
+- API docs at `/api/docs/` (Swagger) and `/api/redoc/`
 
 ---
 
@@ -55,7 +89,12 @@ tickets/        QR tickets, PDF generation, check-in
 notifications/  ticket emails, host emails, background jobs, scheduler
 payouts/        host payout records
 ads/            paid advertising campaigns
-coupons/ reviews/ disputes/ analytics/ marketers/ affiliates/
+affiliates/     per-event promoters, referral codes, commissions, wallets, withdrawals
+marketers/      NXM referral codes for bringing hosts, commissions, withdrawals
+coupons/        discount codes
+reviews/        event reviews, host replies, flagging and moderation
+disputes/       buyer disputes with message threads
+analytics/      host, event and platform stats, CSV exports
 frontend/       page routes for the website
 templates/      HTML templates (frontend pages + emails)
 static/js/      auth.js, events.js (checkout), dashboard.js, ads.js, nexivo.js
