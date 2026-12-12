@@ -6,6 +6,22 @@ Live at **[nexivo.com.ng](https://nexivo.com.ng)**. Built by Nexora.
 
 ---
 
+## Contents
+
+- [What it does](#what-it-does)
+- [Stack](#stack)
+- [Project layout](#project-layout)
+- [How ticket delivery works](#how-ticket-delivery-works)
+- [Run it locally (Windows)](#run-it-locally-windows)
+- [Tests](#tests)
+- [Deploying](#deploying)
+- [Known limits](#known-limits)
+- [Recent updates](#recent-updates)
+- [Admin quick reference](#admin-quick-reference)
+- [Author](#author)
+
+---
+
 ## What it does
 
 ### Buyers
@@ -261,3 +277,12 @@ Secrets live only in Render's Environment tab and your local `.env`. Never commi
 | Approve an ad | Admin → Ads → Ad campaigns |
 | Check a payment | Admin → Payments, then Paystack dashboard by reference |
 | See every email sent | Brevo → Transactional → Logs |
+
+---
+
+## Author
+
+Built and maintained by **Timothy Arifalo** ([Nexora](https://github.com/Timotee-dev)).
+
+- Website: [nexivo.com.ng](https://nexivo.com.ng)
+- Email: arifalotimothy@gmail.com
