@@ -44,7 +44,8 @@ class ComplimentaryTest(TestCase):
         from tickets.models import Ticket
         self.assertEqual(Ticket.objects.filter(booking_item__booking=bookings[1]).count(), 2)
         self.tt.refresh_from_db()
-        self.assertEqual(self.tt.quantity_remaining, 37)
+        self.assertEqual(self.tt.quantity_remaining, 40)  # stock untouched
+        self.assertTrue(all(b.is_complimentary for b in bookings))
 
     def test_written_to_audit_log_with_who_issued(self):
         self._issue("Ada Obi, ada@t.test")
@@ -57,11 +58,10 @@ class ComplimentaryTest(TestCase):
             self._issue("Ada Obi, ada@t.test", who=self.host)
         self.assertFalse(Booking.objects.exists())
 
-    def test_all_or_nothing_when_not_enough_left(self):
-        text = "\n".join(f"P{i} X, p{i}@t.test" for i in range(41))
+    def test_more_than_100_in_one_run_is_refused(self):
+        text = "\n".join(f"P{i} X, p{i}@t.test" for i in range(101))
         with self.assertRaises(ValidationError):
-            self._issue(text)
-        self.assertFalse(Booking.objects.exists())
+            parse_recipients(text)
 
     def test_bad_lines_are_reported_and_nothing_issued(self):
         with self.assertRaises(ValidationError) as cm:
@@ -85,3 +85,37 @@ class ComplimentaryTest(TestCase):
                 {"ticket_type": str(self.tt.pk), "recipients": "Ada Obi, ada@t.test", "note": "test"})
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(Booking.objects.filter(customer_email="ada@t.test").count(), 1)
+
+
+class HiddenFromHostTest(TestCase):
+    """The host must not see complimentary tickets anywhere on their side."""
+    def setUp(self):
+        from bookings.services import create_booking, confirm_booking
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.admin = User.objects.create_superuser(email="boss@t.test", password="pass", username="boss")
+        # one normal paid-style booking
+        b = create_booking(customer=self.cust, event_id=self.event.id,
+                           items=[{"ticket_type_id": self.tt.id, "quantity": 1}])
+        with patch("notifications.channels.email_channel.send_email", return_value=(True, None)):
+            confirm_booking(b)
+            issue_complimentary_tickets(issued_by=self.admin, ticket_type=self.tt,
+                                        recipients=parse_recipients("Ada Obi, ada@t.test, 3"))
+
+    def test_host_counts_and_lists_ignore_complimentary(self):
+        from analytics.services import host_dashboard, event_analytics, export_bookings_csv
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.tickets_sold_count, 1)
+        self.assertEqual(host_dashboard(self.host)["total_tickets_sold"], 1)
+        self.assertEqual(event_analytics(self.event)["tickets_sold"], 1)
+        csv = export_bookings_csv(self.event)
+        csv = csv.getvalue() if hasattr(csv, "getvalue") else (csv.content.decode() if hasattr(csv, "content") else str(csv))
+        self.assertNotIn("ada@t.test", csv)
+
+    def test_host_bookings_api_hides_them_admin_sees_them(self):
+        from tests.test_events import auth_client
+        url = f"/api/v1/bookings/event/{self.event.id}/"
+        r = auth_client(self.host).get(url)
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        self.assertNotIn("ada@t.test", body)
+        self.assertIn("ada@t.test", auth_client(self.admin).get(url).content.decode())

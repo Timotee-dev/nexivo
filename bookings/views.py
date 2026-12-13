@@ -140,9 +140,11 @@ class HostEventBookingsView(generics.ListAPIView):
         event = generics.get_object_or_404(Event, pk=self.kwargs["event_id"])
         if event.host != self.request.user and not self.request.user.is_super_admin:
             raise PermissionDenied("You do not own this event.")
+        qs = Booking.objects.filter(event=event)
+        if not self.request.user.is_super_admin:
+            qs = qs.filter(is_complimentary=False)
         return (
-            Booking.objects.filter(event=event)
-            .select_related("customer")
+            qs.select_related("customer")
             .prefetch_related("items__ticket_type")
             .order_by("-created_at")
         )

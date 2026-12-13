@@ -248,7 +248,7 @@ def send_host_event_results_task():
                 locked.save(update_fields=["results_email_sent_at"])
 
             confirmed = Booking.objects.filter(
-                event=event, status=Booking.Status.CONFIRMED
+                event=event, status=Booking.Status.CONFIRMED, is_complimentary=False
             )
             gross = confirmed.aggregate(t=Sum("subtotal"))["t"] or 0
             tickets_sold = Ticket.objects.filter(

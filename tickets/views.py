@@ -127,7 +127,12 @@ class EventScanLogView(generics.ListAPIView):
     def get_queryset(self):
         event = generics.get_object_or_404(Event, pk=self.kwargs["event_id"])
         _ensure_host_or_admin(self.request, event)
-        return TicketScanLog.objects.filter(event=event).select_related("scanned_by", "ticket")
+        qs = TicketScanLog.objects.filter(event=event)
+        if not self.request.user.is_super_admin:
+            # Complimentary tickets still scan in; they just don't appear in
+            # the host's check-in feed.
+            qs = qs.exclude(ticket__booking_item__booking__is_complimentary=True)
+        return qs.select_related("scanned_by", "ticket")
 
 
 class InitiateTransferView(APIView):

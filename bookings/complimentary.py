@@ -8,8 +8,10 @@ issue is written to the audit log with who did it.
 
 Each recipient gets a real booking (₦0, confirmed), real QR tickets and the
 normal ticket email, so the gate scans them like any other ticket and each
-QR can only be checked in once. The tickets come out of the chosen tier's
-remaining stock, even if that tier is closed to the public.
+QR can only be checked in once. They are kept out of the host's view: not in
+tickets sold, attendee lists, exports, analytics or the results email, and
+they don't use up the tier's stock. Only the gate scanner sees them (it has
+to, to let the holder in).
 """
 
 import re
@@ -103,10 +105,6 @@ def issue_complimentary_tickets(*, issued_by, ticket_type, recipients, note=""):
             raise ValidationError("The event isn't published.")
         if event.is_past:
             raise ValidationError("The event has already ended.")
-        if total > tt.quantity_remaining:
-            raise ValidationError(
-                f"{tt.name} has only {tt.quantity_remaining} ticket(s) left; you asked for {total}."
-            )
 
         stamp = f"Complimentary — issued by {issued_by.email} on {timezone.now():%d %b %Y %H:%M}"
         if note:
@@ -126,13 +124,12 @@ def issue_complimentary_tickets(*, issued_by, ticket_type, recipients, note=""):
                 customer_email=email,
                 customer_phone=customer.phone_number,
                 notes=stamp,
+                is_complimentary=True,
             )
             BookingItem.objects.create(
                 booking=booking, ticket_type=tt, quantity=qty,
                 unit_price=Decimal("0"), line_total=Decimal("0"),
             )
-            tt.reserve(qty)
-            tt.refresh_from_db(fields=["quantity_remaining"])
             confirm_booking(booking)  # tickets + email (sent after commit)
             bookings.append(booking)
 

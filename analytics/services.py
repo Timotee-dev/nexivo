@@ -24,7 +24,7 @@ def host_dashboard(host):
     thirty_days_ago = now - timedelta(days=30)
 
     events_qs = Event.objects.filter(host=host)
-    bookings_qs = Booking.objects.filter(event__host=host, status=Booking.Status.CONFIRMED)
+    bookings_qs = Booking.objects.filter(event__host=host, status=Booking.Status.CONFIRMED, is_complimentary=False)
     payments_qs = Payment.objects.filter(booking__event__host=host, status=Payment.Status.SUCCESSFUL)
 
     total_revenue = payments_qs.aggregate(total=Sum("host_payout_amount"))["total"] or Decimal("0")
@@ -52,7 +52,7 @@ def host_dashboard(host):
     )
 
     tickets_by_type = list(
-        Ticket.objects.filter(event__host=host, status__in=["valid", "used"])
+        Ticket.objects.filter(event__host=host, status__in=["valid", "used"], booking_item__booking__is_complimentary=False)
         .values("ticket_type__name")
         .annotate(count=Count("id"))
         .order_by("-count")
@@ -61,9 +61,9 @@ def host_dashboard(host):
     upcoming = events_qs.filter(status=Event.Status.PUBLISHED, start_datetime__gte=now).count()
     past = events_qs.filter(end_datetime__lt=now).count()
 
-    total_attendees = Ticket.objects.filter(event__host=host, status=Ticket.Status.USED).count()
+    total_attendees = Ticket.objects.filter(event__host=host, status=Ticket.Status.USED, booking_item__booking__is_complimentary=False).count()
     attendance_rate = 0
-    total_sold = Ticket.objects.filter(event__host=host).exclude(status="cancelled").count()
+    total_sold = Ticket.objects.filter(event__host=host, booking_item__booking__is_complimentary=False).exclude(status="cancelled").count()
     if total_sold > 0:
         attendance_rate = round((total_attendees / total_sold) * 100, 1)
 
@@ -110,7 +110,7 @@ def event_analytics(event):
     from payments.models import Payment
     from tickets.models import Ticket, TicketScanLog
 
-    bookings = Booking.objects.filter(event=event)
+    bookings = Booking.objects.filter(event=event, is_complimentary=False)
     payments = Payment.objects.filter(booking__event=event, status=Payment.Status.SUCCESSFUL)
 
     total_revenue = payments.aggregate(t=Sum("host_payout_amount"))["t"] or Decimal("0")
@@ -118,8 +118,8 @@ def event_analytics(event):
         status__in=[Payment.Status.REFUNDED, Payment.Status.PARTIALLY_REFUNDED]
     ).aggregate(t=Sum("amount"))["t"] or Decimal("0")
 
-    tickets_sold = Ticket.objects.filter(event=event).exclude(status="cancelled").count()
-    tickets_used = Ticket.objects.filter(event=event, status=Ticket.Status.USED).count()
+    tickets_sold = Ticket.objects.filter(event=event, booking_item__booking__is_complimentary=False).exclude(status="cancelled").count()
+    tickets_used = Ticket.objects.filter(event=event, status=Ticket.Status.USED, booking_item__booking__is_complimentary=False).count()
     tickets_remaining = event.total_tickets_remaining
 
     scan_log = TicketScanLog.objects.filter(event=event)
@@ -258,7 +258,7 @@ def export_bookings_csv(event):
     scans = {
         row["booking_item__booking_id"]: row
         for row in Ticket.objects
-        .filter(booking_item__booking__event=event)
+        .filter(booking_item__booking__event=event, booking_item__booking__is_complimentary=False)
         .values("booking_item__booking_id")
         .annotate(
             issued=Count("id"),
@@ -267,7 +267,7 @@ def export_bookings_csv(event):
         )
     }
 
-    for booking in Booking.objects.filter(event=event).select_related("customer").prefetch_related("items__ticket_type"):
+    for booking in Booking.objects.filter(event=event, is_complimentary=False).select_related("customer").prefetch_related("items__ticket_type"):
         items_summary = "; ".join(f"{i.quantity}x {i.ticket_type.name}" for i in booking.items.all())
         scan = scans.get(booking.id, {})
         first_scan = scan.get("first_scan")
@@ -341,6 +341,7 @@ def export_host_earnings_csv(host):
         counts = Ticket.objects.filter(
             booking_item__booking__event=event,
             booking_item__booking__status=Booking.Status.CONFIRMED,
+            booking_item__booking__is_complimentary=False,
         ).aggregate(
             sold=Count("id"),
             scanned=Count("id", filter=Q(checked_in_at__isnull=False)),

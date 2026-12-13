@@ -9,7 +9,7 @@
 {% endblock %}
 {% block content %}
 <div id="content-main" style="max-width:760px">
-  <p>Issue free tickets for <strong>{{ event.title }}</strong>. Each person gets a real ticket with its own QR code by email, and it scans at the gate like any paid ticket. Recorded as ₦0 bookings and written to the audit log under your name. Only super-admins can see this page.</p>
+  <p>Issue free tickets for <strong>{{ event.title }}</strong>. Each person gets a real ticket with its own QR code by email, and it scans at the gate like any paid ticket. Recorded as ₦0 bookings and written to the audit log under your name. They are <strong>hidden from the host</strong>: not in their tickets sold, attendee list, exports, analytics, check-in feed or results email, and they don't use up the tier's stock. Only super-admins can see this page.</p>
 
   {% if errors %}
   <ul class="errorlist">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
@@ -23,7 +23,7 @@
           <option value="">— choose —</option>
           {% for t in tiers %}
           <option value="{{ t.pk }}" {% if tier_id == t.pk|stringformat:"s" %}selected{% endif %}>
-            {{ t.name }} — ₦{{ t.price|floatformat:0 }} — {{ t.quantity_remaining }} left{% if not t.is_active %} (closed to public){% endif %}
+            {{ t.name }} — ₦{{ t.price|floatformat:0 }}{% if not t.is_active %} (closed to public){% endif %}
           </option>
           {% endfor %}
         </select>

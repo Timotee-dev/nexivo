@@ -249,9 +249,10 @@ def confirm_booking(booking: Booking, force_resend: bool = False):
 
     generate_tickets_for_booking(booking)
 
-    Event.objects.filter(pk=booking.event_id).update(
-        tickets_sold_count=F("tickets_sold_count") + booking.ticket_count
-    )
+    if not booking.is_complimentary:
+        Event.objects.filter(pk=booking.event_id).update(
+            tickets_sold_count=F("tickets_sold_count") + booking.ticket_count
+        )
 
     # Hand the confirmation email to the background worker. Building the
     # ticket PDFs and calling the mail provider took seconds inside this

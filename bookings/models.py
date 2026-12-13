@@ -56,6 +56,10 @@ class Booking(models.Model):
     customer_phone = models.CharField(max_length=20, blank=True, null=True)
 
     notes = models.TextField(blank=True, null=True)
+    # Issued free by a super-admin (bookings/complimentary.py). Hidden from
+    # the host's dashboard, counts, exports and results email; still valid
+    # at the gate.
+    is_complimentary = models.BooleanField(default=False, db_index=True)
 
     confirmed_at = models.DateTimeField(blank=True, null=True)
     # Set the moment the confirmation email is handed to the mail provider.
