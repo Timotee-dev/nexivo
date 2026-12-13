@@ -119,3 +119,30 @@ class HiddenFromHostTest(TestCase):
         body = r.content.decode()
         self.assertNotIn("ada@t.test", body)
         self.assertIn("ada@t.test", auth_client(self.admin).get(url).content.decode())
+
+
+class BackfillOldComplimentaryTest(TestCase):
+    """Tickets issued before the flag existed get hidden by migration 0007."""
+    def test_existing_ones_are_flagged_uncounted_and_restocked(self):
+        import importlib
+        from django.apps import apps
+        from django.db.models import F
+        from events.models import Event, TicketType
+        host, cust, event, tt = make_setup()
+        admin = User.objects.create_superuser(email="boss@t.test", password="pass", username="boss")
+        with patch("notifications.channels.email_channel.send_email", return_value=(True, None)):
+            b = issue_complimentary_tickets(issued_by=admin, ticket_type=tt,
+                                            recipients=parse_recipients("Ada Obi, ada@t.test, 2"))[0]
+        # make it look like the old version did: unflagged, counted, stock taken
+        Booking.objects.filter(pk=b.pk).update(is_complimentary=False)
+        Event.objects.filter(pk=event.pk).update(tickets_sold_count=F("tickets_sold_count") + 2)
+        TicketType.objects.filter(pk=tt.pk).update(quantity_remaining=F("quantity_remaining") - 2)
+
+        mig = importlib.import_module("bookings.migrations.0007_mark_existing_complimentary")
+        mig.forwards(apps, None)
+        mig.forwards(apps, None)  # running twice changes nothing more
+
+        b.refresh_from_db(); event.refresh_from_db(); tt.refresh_from_db()
+        self.assertTrue(b.is_complimentary)
+        self.assertEqual(event.tickets_sold_count, 0)
+        self.assertEqual(tt.quantity_remaining, 10)
