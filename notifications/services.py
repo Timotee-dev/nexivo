@@ -77,7 +77,10 @@ def notify_booking_confirmed(booking):
         ),
         "booking_reference": booking.booking_reference,
         "ticket_count": booking.ticket_count,
-        "total_amount": f"{booking.total_amount:,.2f}",
+        "total_amount": f"{booking.display_total:,.2f}",
+        # Complimentary tickets show their tier price as "Ticket Price"
+        # (never "Total Paid") so they look like any other ticket.
+        "amount_label": "Ticket Price" if booking.is_complimentary else "Total Paid",
         "tickets": [
             {
                 "ticket_code": t.ticket_code,

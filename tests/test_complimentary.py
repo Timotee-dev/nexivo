@@ -146,3 +146,35 @@ class BackfillOldComplimentaryTest(TestCase):
         self.assertTrue(b.is_complimentary)
         self.assertEqual(event.tickets_sold_count, 0)
         self.assertEqual(tt.quantity_remaining, 10)
+
+
+class ComplimentaryLooksNormalTest(TestCase):
+    """Holder sees the tier price as 'Ticket Price', never ₦0 and never 'Total Paid'."""
+    def setUp(self):
+        self.host, self.cust, self.event, self.tt = make_setup()
+        self.tt.price = Decimal("2500"); self.tt.is_free = False; self.tt.save()
+        self.admin = User.objects.create_superuser(email="boss@t.test", password="pass", username="boss")
+
+    def test_email_shows_ticket_price_not_zero(self):
+        with patch("notifications.channels.email_channel.send_email", return_value=(True, None)) as send, \
+             self.captureOnCommitCallbacks(execute=True):
+            b = issue_complimentary_tickets(issued_by=self.admin, ticket_type=self.tt,
+                                            recipients=parse_recipients("Ada Obi, ada@t.test, 2"))[0]
+        html = send.call_args.kwargs["html_body"]
+        self.assertIn("Ticket Price", html)
+        self.assertIn("5,000.00", html)
+        self.assertNotIn("Total Paid", html)
+        self.assertNotIn("₦0.00", html)
+        b.refresh_from_db()
+        self.assertEqual(b.total_amount, 0)          # the record stays honest
+        self.assertEqual(b.display_total, Decimal("5000"))
+
+    def test_paid_bookings_still_say_total_paid(self):
+        from notifications.services import notify_booking_confirmed
+        from bookings.services import create_booking
+        b = create_booking(customer=self.cust, event_id=self.event.id,
+                           items=[{"ticket_type_id": self.tt.id, "quantity": 1}])
+        b.status = Booking.Status.CONFIRMED; b.save(update_fields=["status"])
+        with patch("notifications.channels.email_channel.send_email", return_value=(True, None)) as send:
+            notify_booking_confirmed(b)
+        self.assertIn("Total Paid", send.call_args.kwargs["html_body"])

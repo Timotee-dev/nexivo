@@ -32,11 +32,12 @@ class BookingSerializer(serializers.ModelSerializer):
     event = EventListSerializer(read_only=True)
     is_expired = serializers.BooleanField(read_only=True)
     ticket_count = serializers.IntegerField(read_only=True)
+    display_total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
         model = Booking
         fields = [
-            "id", "booking_reference", "event", "status", "subtotal",
+            "id", "booking_reference", "event", "status", "subtotal", "display_total",
             "discount_amount", "processing_fee", "total_amount", "currency",
             "reserved_until", "customer_name", "customer_email", "customer_phone",
             "items", "is_expired", "ticket_count", "confirmed_at", "cancelled_at",

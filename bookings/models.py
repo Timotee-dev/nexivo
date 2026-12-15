@@ -61,6 +61,22 @@ class Booking(models.Model):
     # at the gate.
     is_complimentary = models.BooleanField(default=False, db_index=True)
 
+    @property
+    def ticket_value(self):
+        """Face value of the tickets (tier price × quantity)."""
+        from decimal import Decimal
+        return sum((i.ticket_type.price * i.quantity for i in self.items.select_related("ticket_type")),
+                   Decimal("0"))
+
+    @property
+    def display_total(self):
+        """
+        What the holder sees. A complimentary ticket shows its tier's price
+        like any other ticket rather than ₦0, so it doesn't draw questions at
+        the gate. It is labelled as a ticket price, never as an amount paid.
+        """
+        return self.ticket_value if self.is_complimentary else self.total_amount
+
     confirmed_at = models.DateTimeField(blank=True, null=True)
     # Set the moment the confirmation email is handed to the mail provider.
     # The email is sent by a background task, and a task can be retried, so

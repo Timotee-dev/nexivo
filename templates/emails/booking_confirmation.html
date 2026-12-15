@@ -8,7 +8,7 @@
   <tr><td>Date</td><td>{{ event_date }}</td></tr>
   <tr><td>Location</td><td>{{ event_location }}</td></tr>
   <tr><td>Tickets</td><td>{{ ticket_count }}</td></tr>
-  <tr><td>Total Paid</td><td>₦{{ total_amount }}</td></tr>
+  <tr><td>{{ amount_label|default:"Total Paid" }}</td><td>₦{{ total_amount }}</td></tr>
 </table>
 <hr class="divider">
 {% for ticket in tickets %}
