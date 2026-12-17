@@ -66,9 +66,14 @@ def nexora_dashboard(days=30):
 
     def totals(p):
         a = p.aggregate(gmv=Sum("amount"), cut=Sum("platform_commission_amount"),
-                        host=Sum("host_payout_amount"), n=Count("id"))
+                        host=Sum("host_payout_amount"), fees=Sum("booking__processing_fee"),
+                        n=Count("id"))
+        fees = _money(a["fees"])
+        # Paystack's fee is added to the buyer's bill and comes out of the host's
+        # split (bearer = subaccount), so hosts actually receive host_share - fees.
         return {"gmv": _money(a["gmv"]), "commission": _money(a["cut"]),
-                "host_share": _money(a["host"]), "payments": a["n"]}
+                "paystack_fees": fees, "ticket_value": round(_money(a["gmv"]) - fees, 2),
+                "host_share": round(_money(a["host"]) - fees, 2), "payments": a["n"]}
 
     all_time, period = totals(paid), totals(paid_period)
     ad_rev_all = _money(ads_paid.aggregate(t=Sum("amount"))["t"])
@@ -183,10 +188,13 @@ def nexora_dashboard(days=30):
 
     # ── today ─────────────────────────────────────────────────────────
     paid_today = paid.filter(paid_at__date=today)
+    _t = totals(paid_today)
     today_block = {
-        "gmv": _money(paid_today.aggregate(t=Sum("amount"))["t"]),
-        "commission": _money(paid_today.aggregate(t=Sum("platform_commission_amount"))["t"]),
-        "payments": paid_today.count(),
+        "gmv": _t["gmv"],
+        "commission": _t["commission"],
+        "paystack_fees": _t["paystack_fees"],
+        "host_share": _t["host_share"],
+        "payments": _t["payments"],
         "tickets": int(BookingItem.objects.filter(
             booking__in=real_bookings, booking__confirmed_at__date=today
         ).aggregate(t=Sum("quantity"))["t"] or 0),

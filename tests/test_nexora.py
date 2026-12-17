@@ -46,6 +46,17 @@ class NexoraTest(TestCase):
         self.assertEqual(d["tickets"]["sold"], 2)            # complimentary not counted as sold
         self.assertEqual(d["tickets"]["complimentary"], 1)
         self.assertEqual(d["today"]["payments"], 1)
+        # today: your 5% separate from Paystack's fee; hosts get the rest
+        b = Booking.objects.get(booking_reference=Payment.objects.get().gateway_reference)
+        fee = float(b.processing_fee)
+        self.assertGreater(fee, 0)
+        self.assertEqual(d["today"]["gmv"], 7305.0)
+        self.assertEqual(d["today"]["commission"], 365.25)
+        self.assertEqual(d["today"]["paystack_fees"], fee)
+        self.assertAlmostEqual(d["today"]["host_share"], 6939.75 - fee, places=2)
+        self.assertAlmostEqual(d["today"]["commission"] + d["today"]["paystack_fees"]
+                               + d["today"]["host_share"], d["today"]["gmv"], places=2)
+        self.assertEqual(d["money"]["all_time"]["paystack_fees"], fee)
         self.assertEqual(len(d["charts"]["daily"]), 7)
         ev = next(e for e in d["events"] if e["id"] == str(self.event.id))
         self.assertEqual((ev["tickets_sold"], ev["complimentary"]), (2, 1))

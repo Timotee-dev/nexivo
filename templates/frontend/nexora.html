@@ -250,8 +250,10 @@
       : '<span class="nx-alert nx-alert--ok"><b>✓</b> Nothing needs your attention</span>';
 
     $('nx-today').innerHTML = [
-      kpi('Sales today', naira(d.today.gmv), `${n(d.today.payments)} payment${d.today.payments === 1 ? '' : 's'}`, true),
-      kpi('Your cut today', naira(d.today.commission)),
+      kpi('Your cut today', naira(d.today.commission), 'Your 5% — this is yours', true),
+      kpi('Ticket sales today', naira(d.today.gmv), `${n(d.today.payments)} payment${d.today.payments === 1 ? '' : 's'} · what buyers paid`),
+      kpi('Paystack fees today', naira(d.today.paystack_fees), 'Paystack keeps this, not you'),
+      kpi('Hosts got today', naira(d.today.host_share), 'After your 5% and Paystack fees'),
       kpi('Tickets today', n(d.today.tickets)),
       kpi('Checked in today', n(d.today.checked_in)),
       kpi('Sign-ups today', n(d.today.signups)),
@@ -263,7 +265,8 @@
       kpi('Ticket sales (all time)', naira(m.all_time.gmv), `${n(m.all_time.payments)} payment${m.all_time.payments === 1 ? '' : 's'}`),
       kpi('Ticket sales (period)', naira(m.period.gmv), `${n(m.period.payments)} payment${m.period.payments === 1 ? '' : 's'}`),
       kpi('Your commission (all time)', naira(m.all_time.commission)),
-      kpi('Paid to hosts', naira(m.all_time.host_share), 'via Paystack splits'),
+      kpi('Paid to hosts', naira(m.all_time.host_share), 'via Paystack splits, after fees'),
+      kpi('Paystack fees', naira(m.all_time.paystack_fees), 'Paystack keeps this, not you'),
       kpi('Ad revenue', naira(m.ad_revenue_all_time), `${naira(m.ad_revenue_period)} this period`),
       kpi('Average order', naira(m.avg_order)),
       kpi('Marketer commissions', naira(m.marketer_commissions)),
@@ -289,13 +292,14 @@
     const flow = [
       ['in', 'Money in', moneyIn, 'Ticket sales + ads'],
       ['out', 'Went to hosts', m.all_time.host_share, 'Straight to their banks'],
+      ['out', 'Paystack fees', m.all_time.paystack_fees, 'Kept by Paystack'],
       ['out', 'Paid to marketers', m.marketer_commissions, '10% of your cut on their hosts'],
       ['out', 'Refunded', m.refunded, 'Back to buyers'],
       ['keep', 'Stays with you', keep, 'Your 5% + ads − marketers'],
     ];
     $('nx-flow').innerHTML = flow.map(([c, l, v, note]) =>
       `<div class="${c}"><div class="nx-flow__label">${l}</div><div class="nx-flow__value">${naira(v)}</div><div class="nx-flow__note">${note}</div></div>`).join('');
-    const parts = [['Hosts', m.all_time.host_share, '#60A5FA'], ['Marketers', m.marketer_commissions, '#C084FC'],
+    const parts = [['Hosts', m.all_time.host_share, '#60A5FA'], ['Paystack', m.all_time.paystack_fees, '#94A3B8'], ['Marketers', m.marketer_commissions, '#C084FC'],
                    ['Refunds', m.refunded, '#D94F4F'], ['You', keep, css('--gold') || '#D4AF46']].filter(x => x[1] > 0);
     const tot = parts.reduce((a, x) => a + x[1], 0) || 1;
     $('nx-split').innerHTML = parts.map(([l, v, c]) => `<span style="width:${(100 * v / tot).toFixed(2)}%;background:${c}" title="${l}: ${naira(v)}"></span>`).join('');
