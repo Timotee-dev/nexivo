@@ -117,6 +117,9 @@ def nexora_dashboard(days=30):
             "checked_in": checked, "capacity": int(capacity),
             "gmv": _money(p["gmv"]), "commission": _money(p["cut"]),
             "views": getattr(e, "view_count", 0) or 0,
+            "image": e.banner_image.url if e.banner_image else None,
+            "venue": ", ".join(x for x in [e.venue_name, e.city] if x),
+            "end": e.end_datetime.isoformat(),
         })
 
     # tier breakdown for events still to happen (or happening)
@@ -231,6 +234,21 @@ def nexora_dashboard(days=30):
         [{"event": e["title"], "gmv": e["gmv"], "commission": e["commission"]}
          for e in events if e["gmv"]], key=lambda x: -x["gmv"])[:10]
 
+    # money in vs what you keep, month by month (all time)
+    from django.db.models.functions import TruncMonth
+    monthly = {}
+    for r in (paid.annotate(m=TruncMonth("paid_at")).values("m")
+              .annotate(gmv=Sum("amount"), cut=Sum("platform_commission_amount"),
+                        host=Sum("host_payout_amount")).order_by("m")):
+        if r["m"]:
+            monthly[r["m"].strftime("%Y-%m")] = {"gmv": _money(r["gmv"]), "commission": _money(r["cut"]),
+                                                 "host": _money(r["host"]), "ads": 0.0}
+    for r in ads_paid.annotate(m=TruncMonth("paid_at")).values("m").annotate(t=Sum("amount")):
+        if r["m"]:
+            monthly.setdefault(r["m"].strftime("%Y-%m"), {"gmv": 0.0, "commission": 0.0, "host": 0.0, "ads": 0.0})
+            monthly[r["m"].strftime("%Y-%m")]["ads"] = _money(r["t"])
+    monthly = [{"month": k, **v} for k, v in sorted(monthly.items())][-12:]
+
     refunded = _money(Refund.objects.filter(status=Refund.Status.COMPLETED)
                       .aggregate(t=Sum("amount"))["t"])
 
@@ -289,5 +307,6 @@ def nexora_dashboard(days=30):
         "charts": {
             "daily": daily_money,
             "revenue_by_event": revenue_by_event,
+            "monthly": monthly,
         },
     }

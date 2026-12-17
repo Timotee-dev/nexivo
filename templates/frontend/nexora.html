@@ -57,6 +57,42 @@
   .nx-muted { color: var(--text-mute); }
   .nx-empty { color: var(--text-mute); font-size: .8125rem; padding: 12px 0; }
   .nx-loading { color: var(--text-mute); padding: 60px 0; text-align: center; }
+
+  /* money flow */
+  .nx-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+  .nx-flow > div { padding: 18px; border-right: 1px solid var(--border); min-width: 0; }
+  .nx-flow > div:last-child { border-right: 0; background: linear-gradient(135deg, var(--gold-subtle), transparent); }
+  .nx-flow__label { font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-mute); font-weight: 600; }
+  .nx-flow__value { font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .nx-flow__note { font-size: .75rem; color: var(--text-mute); margin-top: 4px; }
+  .in  .nx-flow__value { color: var(--success); }
+  .out .nx-flow__value { color: var(--text-sub); }
+  .keep .nx-flow__value { color: var(--gold); }
+  .nx-split { height: 12px; display: flex; border-radius: 999px; overflow: hidden; margin: 14px 0 6px; background: var(--surface-2); }
+  .nx-split span { display: block; height: 100%; }
+  .nx-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .75rem; color: var(--text-sub); }
+  .nx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* event cards */
+  .nx-evcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .nx-ev { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .nx-ev__img { aspect-ratio: 16/9; max-width: 100%; background: var(--surface-2) center/cover no-repeat; position: relative; }
+  .nx-ev__img .nx-pill { position: absolute; top: 10px; left: 10px; backdrop-filter: blur(6px); }
+  .nx-ev__noimg { display: flex; align-items: center; justify-content: center; height: 100%; font-family: var(--font-display); font-size: 2rem; color: var(--gold); }
+  .nx-ev__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .nx-ev__title { font-weight: 700; font-size: 1rem; line-height: 1.3; }
+  .nx-ev__meta { font-size: .75rem; color: var(--text-mute); margin-top: 2px; }
+  .nx-ev__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .nx-ev__stats div { min-width: 0; }
+  .nx-ev__stats b { display: block; font-variant-numeric: tabular-nums; font-size: .9375rem; }
+  .nx-ev__stats small { font-size: .6875rem; color: var(--text-mute); text-transform: uppercase; letter-spacing: .05em; }
+  .nx-ev__prog { font-size: .75rem; color: var(--text-sub); }
+  .nx-ev__links { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+  .nx-ev__links a { font-size: .75rem; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-sub); text-decoration: none; }
+  .nx-ev__links a:hover { border-color: var(--gold); color: var(--gold); }
+  .nx-tabs { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .nx-tabs button { background: none; border: 1px solid var(--border); color: var(--text-sub); border-radius: 999px; padding: 5px 12px; font-size: .75rem; cursor: pointer; }
+  .nx-tabs button.on { border-color: var(--gold); color: var(--gold); }
 </style>
 {% endblock %}
 
@@ -82,7 +118,22 @@
   <div class="nx-section"><h2>Today</h2></div>
   <div class="nx-kpis" id="nx-today"></div>
 
-  <div class="nx-section"><h2>Money</h2><span class="nx-muted" id="nx-period-label" style="font-size:.75rem"></span></div>
+  <div class="nx-section"><h2>Events</h2>
+    <div class="nx-tabs" id="nx-evtabs"><button data-f="all" class="on">All</button><button data-f="live">Live</button><button data-f="upcoming">Upcoming</button><button data-f="past">Past</button></div>
+  </div>
+  <div class="nx-evcards" id="nx-evcards"></div>
+
+  <div class="nx-section"><h2>Money flow · all time</h2><span class="nx-muted" style="font-size:.75rem">Where every naira that came in went</span></div>
+  <div class="nx-flow" id="nx-flow"></div>
+  <div class="nx-card" style="margin-top:14px">
+    <div class="nx-split" id="nx-split"></div>
+    <div class="nx-legend" id="nx-split-legend"></div>
+  </div>
+  <div class="nx-grid" style="margin-top:16px">
+    <div class="nx-card c-12"><h3>Money in vs what you kept, by month</h3><div class="nx-hint">Ticket sales and ads coming in, against your commission plus ads</div><div class="nx-chart"><canvas id="ch-monthly"></canvas></div></div>
+  </div>
+
+  <div class="nx-section"><h2>Money in detail</h2><span class="nx-muted" id="nx-period-label" style="font-size:.75rem"></span></div>
   <div class="nx-kpis" id="nx-money"></div>
 
   <div class="nx-section"><h2>Tickets &amp; people</h2></div>
@@ -100,7 +151,7 @@
     <div class="nx-card c-12"><h3>Ticket tiers for upcoming and live events</h3><div class="nx-hint">Sold vs still available, per tier</div><div class="nx-chart"><canvas id="ch-tiers"></canvas></div></div>
   </div>
 
-  <div class="nx-section"><h2>Events</h2><a class="nx-muted" href="/admin/events/event/" style="font-size:.75rem">Django admin →</a></div>
+  <div class="nx-section"><h2>All events in detail</h2><a class="nx-muted" href="/admin/events/event/" style="font-size:.75rem">Django admin →</a></div>
   <div class="nx-card nx-scroll"><table class="nx-table" id="nx-events"></table></div>
 
   <div class="nx-section"><h2>Hosts &amp; payments</h2></div>
@@ -227,7 +278,33 @@
       kpi('Live events', n(d.events_by_status.live), `${n(d.events_by_status.upcoming)} upcoming`),
     ].join('');
 
+    // money flow
+    const moneyIn = m.all_time.gmv + m.ad_revenue_all_time;
+    const keep = m.your_income_all_time;
+    const flow = [
+      ['in', 'Money in', moneyIn, 'Ticket sales + ads'],
+      ['out', 'Went to hosts', m.all_time.host_share, 'Straight to their banks'],
+      ['out', 'Paid to marketers', m.marketer_commissions, '10% of your cut on their hosts'],
+      ['out', 'Refunded', m.refunded, 'Back to buyers'],
+      ['keep', 'Stays with you', keep, 'Your 5% + ads − marketers'],
+    ];
+    $('nx-flow').innerHTML = flow.map(([c, l, v, note]) =>
+      `<div class="${c}"><div class="nx-flow__label">${l}</div><div class="nx-flow__value">${naira(v)}</div><div class="nx-flow__note">${note}</div></div>`).join('');
+    const parts = [['Hosts', m.all_time.host_share, '#60A5FA'], ['Marketers', m.marketer_commissions, '#C084FC'],
+                   ['Refunds', m.refunded, '#D94F4F'], ['You', keep, css('--gold') || '#D4AF46']].filter(x => x[1] > 0);
+    const tot = parts.reduce((a, x) => a + x[1], 0) || 1;
+    $('nx-split').innerHTML = parts.map(([l, v, c]) => `<span style="width:${(100 * v / tot).toFixed(2)}%;background:${c}" title="${l}: ${naira(v)}"></span>`).join('');
+    $('nx-split-legend').innerHTML = parts.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} ${naira(v)} · ${(100 * v / tot).toFixed(1)}%</span>`).join('');
+
     // charts
+    const mon = d.charts.monthly;
+    chart('ch-monthly', { type: 'bar', data: { labels: mon.map(x => new Date(x.month + '-01').toLocaleDateString('en-NG', {month: 'short', year: 'numeric'})),
+      datasets: [{ label: 'Money in', data: mon.map(x => x.gmv + x.ads), backgroundColor: 'rgba(45,154,107,.7)', borderRadius: 4 },
+                 { label: 'You kept', data: mon.map(x => x.commission + x.ads), backgroundColor: css('--gold') || '#D4AF46', borderRadius: 4 }] },
+      options: { plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${naira(c.raw)}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: v => naira(v) } } } } });
+
+    window.__nxEvents = d.events; renderEventCards();
+
     const daily = d.charts.daily, labels = daily.map(x => day(x.date)), gold = css('--gold') || '#D4AF46';
     chart('ch-money', { type: 'line', data: { labels, datasets: [
       { label: 'Ticket sales', data: daily.map(x => x.gmv), borderColor: gold, backgroundColor: 'rgba(212,175,70,.15)', fill: true, tension: .3, pointRadius: 0 },
@@ -299,6 +376,40 @@
       <td class="nx-muted">${c.recipients.map(esc).join('<br>')}</td><td class="nx-muted">${esc(when(c.at))}</td></tr>`).join('')
       : '<tr><td class="nx-empty">None issued.</td></tr>') + '</tbody>';
   };
+
+  let evFilter = 'all';
+  document.querySelectorAll('#nx-evtabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#nx-evtabs button').forEach(x => x.classList.toggle('on', x === b));
+    evFilter = b.dataset.f; renderEventCards();
+  });
+  function renderEventCards() {
+    const list = (window.__nxEvents || []).filter(e => evFilter === 'all' || e.state === evFilter);
+    $('nx-evcards').innerHTML = list.length ? list.map(e => {
+      const total = e.tickets_sold + e.complimentary;
+      const soldPct = e.capacity ? Math.min(100, Math.round(100 * e.tickets_sold / e.capacity)) : 0;
+      const inPct = total ? Math.round(100 * e.checked_in / total) : 0;
+      const pill = e.status === 'suspended' || e.status === 'cancelled' ? 'p-bad' : 'p-' + e.state;
+      const img = e.image ? `style="background-image:url('${esc(e.image)}')"` : '';
+      return `<div class="nx-ev">
+        <div class="nx-ev__img" ${img}>${e.image ? '' : `<div class="nx-ev__noimg">${esc((e.title || '?')[0])}</div>`}
+          <span class="nx-pill ${pill}">${esc(e.status === 'published' ? e.state : e.status)}</span></div>
+        <div class="nx-ev__body">
+          <div><div class="nx-ev__title">${esc(e.title)}</div>
+            <div class="nx-ev__meta">${esc(when(e.start))}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
+            <div class="nx-ev__meta">by ${esc(e.host)}</div></div>
+          <div class="nx-ev__stats">
+            <div><b>${naira(e.gmv)}</b><small>Sales</small></div>
+            <div><b style="color:var(--gold)">${naira(e.commission)}</b><small>Your cut</small></div>
+            <div><b>${n(e.tickets_sold)}</b><small>Tickets</small></div>
+          </div>
+          <div class="nx-ev__prog">Sold ${n(e.tickets_sold)}${e.capacity ? ` of ${n(e.capacity)} (${soldPct}%)` : ''}${e.complimentary ? ` · +${n(e.complimentary)} comp` : ''}
+            <div class="nx-bar"><span style="width:${soldPct}%"></span></div></div>
+          <div class="nx-ev__prog">Checked in ${n(e.checked_in)} (${inPct}%)<div class="nx-bar"><span style="width:${inPct}%;background:var(--success)"></span></div></div>
+          <div class="nx-ev__links"><a href="/events/${esc(e.slug)}/">View page</a><a href="/dashboard/events/${esc(e.slug)}/manage/">Manage</a>
+            <a href="/admin/events/event/${esc(e.id)}/complimentary/">Comp tickets</a><a href="/admin/events/event/${esc(e.id)}/change/">Admin</a></div>
+        </div></div>`;
+    }).join('') : '<div class="nx-empty">No events here.</div>';
+  }
 
   nxLoad();
   setInterval(() => { if (!document.hidden) nxLoad(); }, 60000);
