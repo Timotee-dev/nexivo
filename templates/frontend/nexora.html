@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}Nexora — Command Centre{% endblock %}
+{% block extra_css %}
+<style>
+  .nx { max-width: 1440px; margin: 0 auto; padding: 32px 20px 80px; }
+  .nx-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
+  .nx-head h1 { font-family: var(--font-display); font-size: 2rem; margin: 0; }
+  .nx-head h1 span { color: var(--gold); }
+  .nx-sub { color: var(--text-mute); font-size: .875rem; margin-top: 4px; }
+  .nx-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .nx-period { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .nx-period button { background: none; border: 0; color: var(--text-sub); padding: 7px 14px; font-size: .8125rem; cursor: pointer; }
+  .nx-period button.on { background: var(--gold); color: var(--on-gold); font-weight: 600; }
+
+  .nx-alerts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .nx-alert { display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px; font-size: .8125rem;
+              border: 1px solid rgba(217,79,79,.35); background: rgba(217,79,79,.1); color: var(--text); text-decoration: none; }
+  .nx-alert b { color: var(--error); }
+  .nx-alert--ok { border-color: rgba(45,154,107,.35); background: rgba(45,154,107,.1); }
+  .nx-alert--ok b { color: var(--success); }
+
+  .nx-section { margin: 36px 0 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .nx-section h2 { font-size: .8125rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-mute); margin: 0; font-weight: 700; }
+
+  .nx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+  .nx-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 18px 16px; min-width: 0; }
+  .nx-kpi--gold { border-color: rgba(212,175,70,.35); background: linear-gradient(135deg, var(--gold-subtle), transparent); }
+  .nx-kpi__label { font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-mute); font-weight: 600; }
+  .nx-kpi__value { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .nx-kpi--gold .nx-kpi__value { color: var(--gold); }
+  .nx-kpi__note { font-size: .75rem; color: var(--text-mute); margin-top: 6px; }
+
+  .nx-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; align-items: start; }
+  .nx-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; min-width: 0; }
+  .nx-card h3 { font-size: .9375rem; margin: 0 0 4px; }
+  .nx-card .nx-hint { font-size: .75rem; color: var(--text-mute); margin-bottom: 12px; }
+  .c-12 { grid-column: span 12; } .c-8 { grid-column: span 8; } .c-6 { grid-column: span 6; } .c-4 { grid-column: span 4; }
+  @media (max-width: 1000px) { .c-8, .c-6, .c-4 { grid-column: span 12; } }
+  .nx-chart { position: relative; height: 280px; }
+  .nx-chart--sm { height: 240px; }
+
+  .nx-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+  .nx-table th { text-align: left; font-size: .6875rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-mute);
+                 padding: 10px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .nx-table td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .nx-table tr:last-child td { border-bottom: 0; }
+  .nx-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nx-scroll { overflow-x: auto; }
+  .nx-scroll .nx-table { min-width: 520px; }
+  #nx-events { min-width: 1000px; }
+  .nx-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .p-live { background: rgba(45,154,107,.18); color: #5DDC9E; } .p-upcoming { background: var(--gold-subtle); color: var(--gold); }
+  .p-past { background: var(--surface-2); color: var(--text-mute); } .p-bad { background: rgba(217,79,79,.18); color: #F88; }
+  .nx-bar { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; min-width: 80px; }
+  .nx-bar span { display: block; height: 100%; background: var(--gold); }
+  .nx-links a { color: var(--gold); text-decoration: none; margin-right: 10px; white-space: nowrap; }
+  .nx-muted { color: var(--text-mute); }
+  .nx-empty { color: var(--text-mute); font-size: .8125rem; padding: 12px 0; }
+  .nx-loading { color: var(--text-mute); padding: 60px 0; text-align: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nx" id="nx" hidden>
+  <div class="nx-head">
+    <div>
+      <h1><span>Nexora</span> command centre</h1>
+      <div class="nx-sub" id="nx-updated">Loading…</div>
+    </div>
+    <div class="nx-actions">
+      <div class="nx-period" id="nx-period">
+        <button data-d="7">7 days</button><button data-d="30" class="on">30 days</button>
+        <button data-d="90">90 days</button><button data-d="365">1 year</button>
+      </div>
+      <button class="btn btn--outline btn--sm" onclick="nxLoad()">↻ Refresh</button>
+      <a class="btn btn--gold btn--sm" href="/events/create/">+ Host an event</a>
+    </div>
+  </div>
+
+  <div class="nx-alerts" id="nx-alerts"></div>
+
+  <div class="nx-section"><h2>Today</h2></div>
+  <div class="nx-kpis" id="nx-today"></div>
+
+  <div class="nx-section"><h2>Money</h2><span class="nx-muted" id="nx-period-label" style="font-size:.75rem"></span></div>
+  <div class="nx-kpis" id="nx-money"></div>
+
+  <div class="nx-section"><h2>Tickets &amp; people</h2></div>
+  <div class="nx-kpis" id="nx-people"></div>
+
+  <div class="nx-section"><h2>Trends</h2></div>
+  <div class="nx-grid">
+    <div class="nx-card c-8"><h3>Sales and your commission</h3><div class="nx-hint">Daily ticket sales (₦) and the 5% that's yours</div><div class="nx-chart"><canvas id="ch-money"></canvas></div></div>
+    <div class="nx-card c-4"><h3>Where the money came from</h3><div class="nx-hint">Ticket sales by event, all time</div><div class="nx-chart"><canvas id="ch-events"></canvas></div></div>
+    <div class="nx-card c-6"><h3>Tickets sold per day</h3><div class="nx-hint">Paid tickets only (complimentary excluded)</div><div class="nx-chart nx-chart--sm"><canvas id="ch-tickets"></canvas></div></div>
+    <div class="nx-card c-6"><h3>New sign-ups per day</h3><div class="nx-hint">Buyers, hosts and everyone else</div><div class="nx-chart nx-chart--sm"><canvas id="ch-signups"></canvas></div></div>
+    <div class="nx-card c-4"><h3>Checkout outcomes</h3><div class="nx-hint">Payments started in this period</div><div class="nx-chart nx-chart--sm"><canvas id="ch-funnel"></canvas></div></div>
+    <div class="nx-card c-4"><h3>Users by role</h3><div class="nx-hint">Everyone with an account</div><div class="nx-chart nx-chart--sm"><canvas id="ch-users"></canvas></div></div>
+    <div class="nx-card c-4"><h3>Events by status</h3><div class="nx-hint">Live, upcoming, past and the rest</div><div class="nx-chart nx-chart--sm"><canvas id="ch-evstatus"></canvas></div></div>
+    <div class="nx-card c-12"><h3>Ticket tiers for upcoming and live events</h3><div class="nx-hint">Sold vs still available, per tier</div><div class="nx-chart"><canvas id="ch-tiers"></canvas></div></div>
+  </div>
+
+  <div class="nx-section"><h2>Events</h2><a class="nx-muted" href="/admin/events/event/" style="font-size:.75rem">Django admin →</a></div>
+  <div class="nx-card nx-scroll"><table class="nx-table" id="nx-events"></table></div>
+
+  <div class="nx-section"><h2>Hosts &amp; payments</h2></div>
+  <div class="nx-grid">
+    <div class="nx-card c-6 nx-scroll"><h3>Top hosts</h3><div class="nx-hint">By ticket sales, all time</div><table class="nx-table" id="nx-hosts"></table></div>
+    <div class="nx-card c-6 nx-scroll"><h3>Latest payments</h3><div class="nx-hint">Every checkout attempt, newest first</div><table class="nx-table" id="nx-payments"></table></div>
+  </div>
+
+  <div class="nx-section"><h2>Growth</h2></div>
+  <div class="nx-grid">
+    <div class="nx-card c-4"><h3>Marketers</h3><div class="nx-hint" id="nx-mk-sum"></div><table class="nx-table" id="nx-marketers"></table></div>
+    <div class="nx-card c-4"><h3>Event affiliates</h3><div class="nx-hint" id="nx-af-sum"></div><table class="nx-table" id="nx-affiliates"></table></div>
+    <div class="nx-card c-4"><h3>Newest sign-ups</h3><div class="nx-hint">Last 12 accounts</div><table class="nx-table" id="nx-signups"></table></div>
+  </div>
+
+  <div class="nx-section"><h2>Ads &amp; complimentary tickets</h2></div>
+  <div class="nx-grid">
+    <div class="nx-card c-6 nx-scroll"><h3>Ad campaigns</h3><div class="nx-hint">100% of ad money is yours</div><table class="nx-table" id="nx-ads"></table></div>
+    <div class="nx-card c-6"><h3>Complimentary tickets issued</h3><div class="nx-hint">Only visible to you · <a href="/admin/events/event/" style="color:var(--gold)">issue more</a></div><table class="nx-table" id="nx-comps"></table></div>
+  </div>
+</div>
+<div class="nx-loading" id="nx-gate">Checking access…</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function () {
+  const user = (typeof Auth !== 'undefined') ? Auth.getUser() : null;
+  if (!user) { location.href = '/auth/login/?next=/nexora/'; return; }
+  if (user.role !== 'super_admin') { location.href = '/'; return; }
+  document.getElementById('nx-gate').remove();
+  document.getElementById('nx').hidden = false;
+
+  let days = 30, charts = {};
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const naira = v => '₦' + Number(v || 0).toLocaleString('en-NG', {maximumFractionDigits: 0});
+  const n = v => Number(v || 0).toLocaleString('en-NG');
+  const when = iso => iso ? new Date(iso).toLocaleString('en-NG', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+  const day = iso => new Date(iso).toLocaleDateString('en-NG', {day:'numeric', month:'short'});
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  const kpi = (label, value, note, gold) =>
+    `<div class="nx-kpi${gold ? ' nx-kpi--gold' : ''}"><div class="nx-kpi__label">${esc(label)}</div>
+     <div class="nx-kpi__value">${value}</div>${note ? `<div class="nx-kpi__note">${note}</div>` : ''}</div>`;
+
+  document.querySelectorAll('#nx-period button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#nx-period button').forEach(x => x.classList.toggle('on', x === b));
+    days = +b.dataset.d; nxLoad();
+  });
+
+  function palette() {
+    return [css('--gold') || '#D4AF46', '#5DDC9E', '#60A5FA', '#F88', '#C084FC', '#F1D47A', '#34D399', '#FB923C', '#A6A29A', '#22D3EE'];
+  }
+  function chart(id, cfg) {
+    if (charts[id]) charts[id].destroy();
+    const text = css('--text-sub') || '#A6A29A', grid = css('--border') || 'rgba(255,255,255,.09)';
+    Chart.defaults.color = text; Chart.defaults.borderColor = grid;
+    Chart.defaults.font.family = css('--font-body') || 'Inter, sans-serif';
+    cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true } } } }, cfg.options || {});
+    charts[id] = new Chart($(id), cfg);
+  }
+  const doughnut = (id, labels, data) => chart(id, { type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: palette(), borderWidth: 0 }] },
+    options: { cutout: '62%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true } } } } });
+
+  window.nxLoad = async function () {
+    $('nx-updated').textContent = 'Loading…';
+    let d;
+    try { d = await Api.get(`/analytics/nexora/?days=${days}`); }
+    catch (e) { $('nx-updated').textContent = 'Could not load: ' + (e.detail || e.message || e); return; }
+    const m = d.money, t = d.tickets, u = d.users, h = d.health;
+    $('nx-updated').textContent = `Updated ${when(d.generated_at)} · refreshes every minute`;
+    $('nx-period-label').textContent = `"This period" = last ${days} days`;
+
+    // needs attention
+    const alerts = [
+      [h.tickets_not_emailed, 'tickets not emailed yet', '/admin/bookings/booking/?status__exact=confirmed'],
+      [h.payments_pending_over_30min, 'payments pending over 30 min', '/admin/payments/payment/?status__exact=pending'],
+      [h.flagged_payments, 'payments flagged for review', '/admin/payments/payment/?flagged_for_review__exact=1'],
+      [h.open_disputes, 'open disputes', '/admin/disputes/dispute/'],
+      [h.ads_awaiting_review, 'ads waiting for your approval', '/admin/ads/adcampaign/?status__exact=pending_review'],
+      [h.events_awaiting_review, 'events waiting for review', '/admin/events/event/?status__exact=pending_review'],
+      [h.payouts_held, 'payouts on hold', '/admin/payouts/payout/?status__exact=held'],
+      [h.withdrawals_pending, 'marketer/affiliate withdrawals pending', '/admin/marketers/marketerwithdrawal/'],
+    ].filter(a => a[0] > 0);
+    $('nx-alerts').innerHTML = alerts.length
+      ? alerts.map(([c, l, href]) => `<a class="nx-alert" href="${href}"><b>${c}</b> ${l} →</a>`).join('')
+      : '<span class="nx-alert nx-alert--ok"><b>✓</b> Nothing needs your attention</span>';
+
+    $('nx-today').innerHTML = [
+      kpi('Sales today', naira(d.today.gmv), `${n(d.today.payments)} payment${d.today.payments === 1 ? '' : 's'}`, true),
+      kpi('Your cut today', naira(d.today.commission)),
+      kpi('Tickets today', n(d.today.tickets)),
+      kpi('Checked in today', n(d.today.checked_in)),
+      kpi('Sign-ups today', n(d.today.signups)),
+    ].join('');
+
+    $('nx-money').innerHTML = [
+      kpi('Your income (all time)', naira(m.your_income_all_time), 'Commission + ads − marketer payouts', true),
+      kpi('Your income (period)', naira(m.your_income_period), 'Commission + ads', true),
+      kpi('Ticket sales (all time)', naira(m.all_time.gmv), `${n(m.all_time.payments)} payment${m.all_time.payments === 1 ? '' : 's'}`),
+      kpi('Ticket sales (period)', naira(m.period.gmv), `${n(m.period.payments)} payment${m.period.payments === 1 ? '' : 's'}`),
+      kpi('Your commission (all time)', naira(m.all_time.commission)),
+      kpi('Paid to hosts', naira(m.all_time.host_share), 'via Paystack splits'),
+      kpi('Ad revenue', naira(m.ad_revenue_all_time), `${naira(m.ad_revenue_period)} this period`),
+      kpi('Average order', naira(m.avg_order)),
+      kpi('Marketer commissions', naira(m.marketer_commissions)),
+      kpi('Affiliate commissions', naira(m.affiliate_commissions), 'paid by hosts'),
+      kpi('Refunded', naira(m.refunded)),
+    ].join('');
+
+    const conv = d.funnel.total ? Math.round(100 * d.funnel.successful / d.funnel.total) : 0;
+    $('nx-people').innerHTML = [
+      kpi('Tickets sold', n(t.sold), `${n(t.sold_period)} this period`, true),
+      kpi('Checked in', n(t.checked_in), t.sold ? `${Math.round(100 * t.checked_in / t.sold)}% of sold` : ''),
+      kpi('Complimentary', n(t.complimentary), 'issued by you, ₦0'),
+      kpi('Checkout success', conv + '%', `${n(d.funnel.successful)} of ${n(d.funnel.total)} started`),
+      kpi('Buyers', n(t.buyers), `${n(t.repeat_buyers)} bought more than once`),
+      kpi('Users', n(u.total), `${n(u.new_in_period)} new this period`),
+      kpi('Hosts', n(u.hosts)),
+      kpi('Live events', n(d.events_by_status.live), `${n(d.events_by_status.upcoming)} upcoming`),
+    ].join('');
+
+    // charts
+    const daily = d.charts.daily, labels = daily.map(x => day(x.date)), gold = css('--gold') || '#D4AF46';
+    chart('ch-money', { type: 'line', data: { labels, datasets: [
+      { label: 'Ticket sales', data: daily.map(x => x.gmv), borderColor: gold, backgroundColor: 'rgba(212,175,70,.15)', fill: true, tension: .3, pointRadius: 0 },
+      { label: 'Your commission', data: daily.map(x => x.commission), borderColor: '#2D9A6B', backgroundColor: 'rgba(45,154,107,.25)', fill: true, tension: .3, pointRadius: 0, borderWidth: 2 },
+    ]}, options: { interaction: { mode: 'index', intersect: false },
+      plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${naira(c.raw)}` } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => naira(v) } } } } });
+    chart('ch-tickets', { type: 'bar', data: { labels, datasets: [{ label: 'Tickets', data: daily.map(x => x.tickets), backgroundColor: gold, borderRadius: 4 }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    chart('ch-signups', { type: 'bar', data: { labels, datasets: [{ label: 'Sign-ups', data: daily.map(x => x.signups), backgroundColor: '#60A5FA', borderRadius: 4 }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    const rbe = d.charts.revenue_by_event;
+    rbe.length ? doughnut('ch-events', rbe.map(x => x.event), rbe.map(x => x.gmv)) : null;
+    const f = d.funnel;
+    doughnut('ch-funnel', ['Paid', 'Abandoned', 'Failed', 'Still pending', 'Refunded'],
+             [f.successful, f.abandoned, f.failed, (f.pending || 0) + (f.initialized || 0), f.refunded]);
+    charts['ch-funnel'].data.datasets[0].backgroundColor = ['#2D9A6B', '#A6A29A', '#D94F4F', gold, '#C084FC'];
+    charts['ch-funnel'].update();
+    doughnut('ch-users', ['Buyers', 'Hosts', 'Admins'], [u.customers, u.hosts, u.admins]);
+    const es = d.events_by_status;
+    doughnut('ch-evstatus', ['Live', 'Upcoming', 'Past', 'Draft', 'Awaiting review', 'Suspended/cancelled'],
+             [es.live, es.upcoming, es.past, es.draft, es.pending_review, es.suspended_or_cancelled]);
+    const tiers = d.tiers;
+    chart('ch-tiers', { type: 'bar', data: { labels: tiers.map(x => `${x.event} · ${x.tier} (${naira(x.price)})${x.open ? '' : ' — closed'}`),
+      datasets: [{ label: 'Sold', data: tiers.map(x => x.sold), backgroundColor: gold, borderRadius: 4 },
+                 { label: 'Still available', data: tiers.map(x => x.left), backgroundColor: 'rgba(166,162,154,.35)', borderRadius: 4 }] },
+      options: { indexAxis: 'y', scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true, ticks: { autoSkip: false } } } } });
+
+    // events table
+    $('nx-events').innerHTML = `<thead><tr><th>Event</th><th>Host</th><th>Date</th><th>Status</th>
+      <th class="num">Sold</th><th class="num">Comp</th><th>Checked in</th><th class="num">Sales</th><th class="num">Your cut</th><th class="num">Views</th><th>Open</th></tr></thead><tbody>` +
+      (d.events.length ? d.events.map(e => {
+        const pct = e.tickets_sold + e.complimentary ? Math.round(100 * e.checked_in / (e.tickets_sold + e.complimentary)) : 0;
+        const pill = e.status === 'suspended' || e.status === 'cancelled' ? 'p-bad' : 'p-' + e.state;
+        return `<tr><td><b>${esc(e.title)}</b></td><td>${esc(e.host)}<div class="nx-muted">${esc(e.host_email)}</div></td>
+          <td>${esc(when(e.start))}</td><td><span class="nx-pill ${pill}">${esc(e.status === 'published' ? e.state : e.status)}</span></td>
+          <td class="num">${n(e.tickets_sold)}${e.capacity ? `<span class="nx-muted"> / ${n(e.capacity)}</span>` : ''}</td>
+          <td class="num">${n(e.complimentary)}</td>
+          <td>${n(e.checked_in)} <span class="nx-muted">(${pct}%)</span><div class="nx-bar"><span style="width:${pct}%"></span></div></td>
+          <td class="num">${naira(e.gmv)}</td><td class="num">${naira(e.commission)}</td><td class="num">${n(e.views)}</td>
+          <td class="nx-links"><a href="/events/${esc(e.slug)}/">Page</a><a href="/dashboard/events/${esc(e.slug)}/manage/">Manage</a><a href="/admin/events/event/${esc(e.id)}/complimentary/">Comp</a><a href="/admin/events/event/${esc(e.id)}/change/">Admin</a></td></tr>`;
+      }).join('') : '<tr><td colspan="11" class="nx-empty">No events yet.</td></tr>') + '</tbody>';
+
+    $('nx-hosts').innerHTML = '<thead><tr><th>Host</th><th class="num">Sales</th><th class="num">Your cut</th><th class="num">Payments</th></tr></thead><tbody>' +
+      (d.top_hosts.length ? d.top_hosts.map(x => `<tr><td>${esc(x.name)}<div class="nx-muted">${esc(x.email)}</div></td>
+        <td class="num">${naira(x.gmv)}</td><td class="num">${naira(x.commission)}</td><td class="num">${n(x.sales)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="nx-empty">No sales yet.</td></tr>') + '</tbody>';
+
+    const stPill = s => s === 'successful' ? 'p-live' : (s === 'abandoned' || s === 'failed') ? 'p-bad' : 'p-past';
+    $('nx-payments').innerHTML = '<thead><tr><th>When</th><th>Buyer</th><th>Event</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
+      d.recent_payments.map(p => `<tr><td class="nx-muted">${esc(when(p.at))}</td><td>${esc(p.email)}<div class="nx-muted">${esc(p.ref)}</div></td>
+        <td>${esc(p.event)}</td><td class="num">${naira(p.amount)}</td><td><span class="nx-pill ${stPill(p.status)}">${esc(p.status)}</span></td></tr>`).join('') + '</tbody>';
+
+    $('nx-mk-sum').textContent = `${n(d.marketers.count)} marketers · ${naira(d.marketers.commissions)} earned · ${naira(d.marketers.withdrawn)} withdrawn`;
+    $('nx-marketers').innerHTML = '<tbody>' + (d.marketers.top.length ? d.marketers.top.map(x => `<tr><td>${esc(x.name)}<div class="nx-muted">${esc(x.code)}</div></td><td class="num">${naira(x.earned)}</td></tr>`).join('')
+      : '<tr><td class="nx-empty">No marketers yet.</td></tr>') + '</tbody>';
+    $('nx-af-sum').textContent = `${n(d.affiliates.count)} affiliates · ${naira(d.affiliates.commissions)} earned`;
+    $('nx-affiliates').innerHTML = '<tbody>' + (d.affiliates.top.length ? d.affiliates.top.map(x => `<tr><td>${esc(x.name)}<div class="nx-muted">${esc(x.event)}</div></td><td class="num">${naira(x.earned)}</td></tr>`).join('')
+      : '<tr><td class="nx-empty">No affiliates yet.</td></tr>') + '</tbody>';
+    $('nx-signups').innerHTML = '<tbody>' + d.recent_signups.map(x => `<tr><td>${esc(x.name || x.email)}<div class="nx-muted">${esc(x.email)}</div></td>
+      <td><span class="nx-pill p-past">${esc(x.role.replace('_', ' '))}</span></td><td class="nx-muted">${esc(when(x.at))}</td></tr>`).join('') + '</tbody>';
+
+    $('nx-ads').innerHTML = '<thead><tr><th>Business</th><th>Status</th><th class="num">Days</th><th class="num">Paid</th><th class="num">Views / clicks</th></tr></thead><tbody>' +
+      (d.ads.length ? d.ads.map(a => `<tr><td>${esc(a.business)}<div class="nx-muted">${esc(a.headline)}</div></td><td><span class="nx-pill p-past">${esc(a.status.replace('_', ' '))}</span></td>
+        <td class="num">${n(a.days)}</td><td class="num">${naira(a.amount)}</td><td class="num">${n(a.impressions)} / ${n(a.clicks)}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="nx-empty">No ads yet. <a href="/advertise/" style="color:var(--gold)">Advertise page →</a></td></tr>') + '</tbody>';
+
+    $('nx-comps').innerHTML = '<tbody>' + (d.complimentary.length ? d.complimentary.map(c => `<tr><td><b>${n(c.tickets)}</b> × ${esc(c.tier)}<div class="nx-muted">${esc(c.event)}</div></td>
+      <td class="nx-muted">${c.recipients.map(esc).join('<br>')}</td><td class="nx-muted">${esc(when(c.at))}</td></tr>`).join('')
+      : '<tr><td class="nx-empty">None issued.</td></tr>') + '</tbody>';
+  };
+
+  nxLoad();
+  setInterval(() => { if (!document.hidden) nxLoad(); }, 60000);
+})();
+</script>
+{% endblock %}

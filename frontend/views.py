@@ -122,7 +122,7 @@ def dashboard_redirect(request):
         return redirect("/auth/login/")
     role = getattr(request.user, "role", "customer")
     if role == "super_admin":
-        return redirect("/admin-dashboard/")
+        return redirect("/nexora/")
     if role == "host":
         return redirect("/dashboard/host/")
     return redirect("/dashboard/customer/")
@@ -216,6 +216,12 @@ def customer_profile(request):
 
 def admin_dashboard(request):
     return render(request, "frontend/dashboard_admin.html")
+
+
+def nexora_dashboard(request):
+    # Data comes from /api/v1/analytics/nexora/, which only answers super-admins;
+    # the page itself also sends anyone else away (auth is JWT, client-side).
+    return render(request, "frontend/nexora.html")
 
 
 # ── Scanner ───────────────────────────────────────────────────────────────

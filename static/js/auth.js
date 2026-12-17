@@ -100,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function dashboardUrl(role) {
     const next = new URLSearchParams(location.search).get('next');
     if (next) return next;
-    if (role === 'super_admin') return '/admin-dashboard/';
+    if (role === 'super_admin') return '/nexora/';
     if (role === 'host') return '/dashboard/host/';
     return '/dashboard/customer/';
   }

@@ -269,6 +269,12 @@ document.addEventListener('DOMContentLoaded', function() {
       html += '<a href="/dashboard/marketer/" class="mob-link"><span class="mi">🤝</span> Marketer Program</a>';
     }
 
+    if (user && role === 'super_admin') {
+      html += '<div class="mob-section">Nexora</div>';
+      html += '<a href="/nexora/" class="mob-link"><span class="mi">🛰️</span> Command Centre</a>';
+      html += '<a href="/admin/" class="mob-link"><span class="mi">🛠️</span> Django Admin</a>';
+    }
+
     if (user && (role === 'host' || role === 'super_admin')) {
       html += '<div class="mob-section">Host</div>';
       html += '<a href="/dashboard/host/" class="mob-link"><span class="mi">📊</span> Host Dashboard</a>';

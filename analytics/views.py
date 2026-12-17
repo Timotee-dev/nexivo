@@ -35,6 +35,20 @@ class PlatformDashboardView(APIView):
         return Response(platform_dashboard())
 
 
+class NexoraDashboardView(APIView):
+    """Everything on the platform, for the owner's /nexora/ command centre."""
+    permission_classes = [IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        from analytics.nexora import nexora_dashboard
+        try:
+            days = int(request.query_params.get("days", 30))
+        except ValueError:
+            days = 30
+        days = max(1, min(days, 365))
+        return Response(nexora_dashboard(days=days))
+
+
 class ExportBookingsCSVView(APIView):
     permission_classes = [IsAuthenticated]
 
