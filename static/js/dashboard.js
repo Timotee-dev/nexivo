@@ -276,22 +276,47 @@ function showTransferModal(ticketId, ticketCode) {
 const Scanner = (() => {
   let eventId;
 
+  let lastCode = '', lastAt = 0, cameraBusy = false;
+  const history = [];
+
+  function addHistory(code, data) {
+    history.unshift({ code, holder: data.holder_name || '', result: data.result, at: new Date() });
+    const body = document.getElementById('scan-history-body');
+    if (!body) return;
+    const label = { success: 'Checked in', duplicate: 'Already used', invalid: 'Invalid', wrong_event: 'Wrong event', cancelled_ticket: 'Cancelled' };
+    body.innerHTML = history.slice(0, 15).map(h => {
+      const short = String(h.code).split('.')[0];
+      const cls = h.result === 'success' ? 'badge--green' : h.result === 'duplicate' ? 'badge--gold' : 'badge--red';
+      return `<tr><td style="font-family:monospace;font-size:.75rem">${short.replace(/[<>&"]/g, '')}</td><td>${String(h.holder).replace(/[<>&"]/g, '')}</td>
+        <td><span class="badge ${cls}">${label[h.result] || h.result}</span></td><td>${h.at.toLocaleTimeString()}</td></tr>`;
+    }).join('');
+  }
+
   async function scan(code) {
     if (!code) return;
     const resultEl = document.getElementById('scan-result');
     if (resultEl) { resultEl.className = 'scan-result'; resultEl.textContent = 'Verifying…'; }
 
     try {
-      const data = await Api.post(`/tickets/scan/${eventId}/`, {
-        code,
-        client_scanned_at: new Date().toISOString(),
-        device_id: navigator.userAgent.slice(0, 50),
-      });
+      let data;
+      try {
+        data = await Api.post(`/tickets/scan/${eventId}/`, {
+          code,
+          client_scanned_at: new Date().toISOString(),
+          device_id: navigator.userAgent.slice(0, 50),
+        });
+      } catch (err) {
+        // The server answers 409 for "invalid", "already used", "wrong event"
+        // and so on. That's a real answer, not a network failure: show it.
+        if (err && err.result) data = err;
+        else throw err;
+      }
 
       if (resultEl) {
         resultEl.className = `scan-result scan-result--${data.result === 'success' ? 'success' : data.result === 'duplicate' ? 'duplicate' : 'error'}`;
-        resultEl.textContent = data.message;
+        resultEl.textContent = data.holder_name ? `${data.message} — ${data.holder_name}${data.ticket_type ? ' (' + data.ticket_type + ')' : ''}` : data.message;
       }
+      addHistory(code, data);
       if (data.result === 'success') {
         navigator.vibrate?.([100, 50, 100]);
         updateScanStats();
@@ -336,6 +361,57 @@ const Scanner = (() => {
       }
     });
     updateScanStats();
+    startCamera();
+    document.getElementById('scan-camera-btn')?.addEventListener('click', startCamera);
+    const copyBtn = document.getElementById('door-link-copy');
+    copyBtn?.addEventListener('click', () => {
+      const el = document.getElementById('door-link');
+      navigator.clipboard?.writeText(el.value).then(() => { copyBtn.textContent = 'Copied'; },
+        () => { el.select(); }).catch(() => el.select());
+    });
+  }
+
+  // Camera: same approach as the public check-in page (jsQR on video frames).
+  async function startCamera() {
+    const video = document.getElementById('scan-video');
+    const msg = document.getElementById('scan-camera-msg');
+    if (!video || cameraBusy) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof jsQR === 'undefined') {
+      if (msg) msg.querySelector('p').textContent = 'Camera not available on this device — type the code below.';
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      video.srcObject = stream;
+      await video.play();
+      cameraBusy = true;
+      if (msg) msg.style.display = 'none';
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      let paused = false;
+      const tick = () => {
+        if (!paused && video.readyState === video.HAVE_ENOUGH_DATA) {
+          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const found = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+          const now = Date.now();
+          if (found && found.data && !(found.data === lastCode && now - lastAt < 4000)) {
+            lastCode = found.data; lastAt = now; paused = true;
+            scan(found.data).finally(() => setTimeout(() => { paused = false; }, 1500));
+          }
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } catch (e) {
+      if (msg) {
+        msg.style.display = 'flex';
+        msg.querySelector('p').textContent = 'Camera blocked. Allow camera access for this site, then tap Start camera.';
+      }
+    }
   }
 
   return { init };

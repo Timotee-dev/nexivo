@@ -4,6 +4,7 @@ and the offline-sync batch-replay endpoint, so duplicate-prevention behaves
 identically whether a scan arrives in real time or hours later from a
 device that just reconnected.
 """
+import re
 
 from django.db import transaction
 from django.db.models import Q
@@ -14,6 +15,19 @@ from tickets.qr import verify_qr_payload
 
 
 @transaction.atomic
+def _normalise_typed_code(code):
+    """
+    Codes typed at the gate: ignore spaces, dashes and case, and accept them
+    with or without the NXV prefix ("nxv 7f22-89a5..." -> "NXV7F2289A5...").
+    Only formatting is forgiven; a wrong character still doesn't match.
+    """
+    raw = (code or "").strip()
+    cleaned = re.sub(r"[\s\-]", "", raw).upper()
+    if re.fullmatch(r"[0-9A-F]{20}", cleaned):
+        cleaned = "NXV" + cleaned
+    return cleaned if re.fullmatch(r"NXV[0-9A-F]{20}", cleaned) else raw
+
+
 def process_scan(*, event, code, scanned_by, client_scanned_at=None, device_id=None, was_offline_sync=False):
     """
     Validates a scanned code against the database and records the attempt.
@@ -27,7 +41,7 @@ def process_scan(*, event, code, scanned_by, client_scanned_at=None, device_id=N
     # The QR encodes "ticket_code.integrity_stamp"; raw barcode scans are
     # plain numeric codes with no stamp, so try QR verification first and
     # fall back to treating the raw value as a ticket_code or barcode_value.
-    ticket_code = verify_qr_payload(code) or code
+    ticket_code = verify_qr_payload(code) or _normalise_typed_code(code)
 
     try:
         ticket = (
@@ -69,7 +83,7 @@ def process_scan(*, event, code, scanned_by, client_scanned_at=None, device_id=N
         _log_scan(event, code, TicketScanLog.Result.DUPLICATE, scanned_by, client_scanned_at, device_id, was_offline_sync, ticket=ticket)
         return {
             "result": TicketScanLog.Result.DUPLICATE,
-            "message": f"Already checked in at {ticket.checked_in_at:%H:%M:%S} by "
+            "message": f"Already checked in at {timezone.localtime(ticket.checked_in_at):%I:%M %p} by "
                        f"{ticket.checked_in_by.username if ticket.checked_in_by else 'unknown'}.",
             "ticket": ticket,
             "checked_in_at": ticket.checked_in_at,
