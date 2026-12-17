@@ -181,7 +181,12 @@
 <script>
 (function () {
   const user = (typeof Auth !== 'undefined') ? Auth.getUser() : null;
-  if (!user) { location.href = '/auth/login/?next=/nexora/'; return; }
+  if (!user) {
+    document.getElementById('nx-gate').innerHTML =
+      'Sign in with your admin account to open the Nexora dashboard.<br><br>' +
+      '<a class="btn btn--gold" href="/auth/login/?next=/nexora/">Sign in</a>';
+    return;
+  }
   if (user.role !== 'super_admin') { location.href = '/'; return; }
   document.getElementById('nx-gate').remove();
   document.getElementById('nx').hidden = false;

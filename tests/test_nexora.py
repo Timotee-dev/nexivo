@@ -55,3 +55,15 @@ class NexoraTest(TestCase):
         r = self.client.get("/nexora/")
         self.assertEqual(r.status_code, 200)
         self.assertIn(b"command centre", r.content)
+
+
+class LoginLoopTest(TestCase):
+    """A super-admin logged into Django admin must still see the website login form."""
+    def test_admin_session_does_not_skip_login(self):
+        admin = User.objects.create_superuser(email="boss2@t.test", password="pass", username="boss2")
+        self.client.force_login(admin)
+        r = self.client.get("/auth/login/?next=/nexora/")
+        self.assertEqual(r.status_code, 200)
+
+    def test_signed_out_nexora_shows_sign_in(self):
+        self.assertIn(b"/auth/login/?next=/nexora/", self.client.get("/nexora/").content)

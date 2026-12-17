@@ -85,8 +85,10 @@ def event_create(request):
 # ── Auth pages ────────────────────────────────────────────────────────────
 
 def login_view(request):
-    if request.user.is_authenticated:
-        return redirect("frontend:dashboard_redirect")
+    # The website signs people in with JWT in the browser, not Django
+    # sessions. A Django-admin session must not skip this page: it used to
+    # bounce a super-admin straight back to /nexora/, which (having no JWT)
+    # sent them here again, so they could never sign in.
     return render(request, "frontend/login.html", {
         "google_client_id": getattr(settings, "GOOGLE_OAUTH_CLIENT_ID", ""),
         "captcha_site_key": getattr(settings, "CAPTCHA_SITE_KEY", ""),
