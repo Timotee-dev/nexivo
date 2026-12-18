@@ -254,14 +254,20 @@ async function processCode(code) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, client_scanned_at: new Date().toISOString() })
     });
-    const data = await res.json();
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!data || !data.result || res.status >= 500) {
+      // Server/network trouble is not a bad ticket — never show "Invalid" for it.
+      showResult({ result: 'retry' });
+      return;
+    }
     showResult(data);
     if (data.result === 'success') {
       checkedIn++;
       document.getElementById('ci-count-in').textContent = checkedIn;
     }
   } catch(e) {
-    showResult({ result: 'error', message: 'Network error. Please try again.', holder_name: '', ticket_type: '' });
+    showResult({ result: 'retry' });
   }
 }
 
@@ -295,6 +301,14 @@ function showResult(data) {
     ticket.textContent = '';
     msg.textContent = data.message || 'This ticket was already scanned.';
     setTimeout(closeResult, 4000);
+  } else if (data.result === 'retry') {
+    overlay.classList.add('ci-result--warning');
+    icon.textContent = '🔄';
+    title.textContent = "Couldn't check — scan again";
+    name.textContent = '';
+    ticket.textContent = '';
+    msg.textContent = 'Connection problem. This does NOT mean the ticket is invalid.';
+    setTimeout(closeResult, 2500);
   } else {
     overlay.classList.add('ci-result--error');
     icon.textContent = '❌';

@@ -14,7 +14,6 @@ from tickets.models import Ticket, TicketScanLog
 from tickets.qr import verify_qr_payload
 
 
-@transaction.atomic
 def _normalise_typed_code(code):
     """
     Codes typed at the gate: ignore spaces, dashes and case, and accept them
@@ -28,6 +27,7 @@ def _normalise_typed_code(code):
     return cleaned if re.fullmatch(r"NXV[0-9A-F]{20}", cleaned) else raw
 
 
+@transaction.atomic
 def process_scan(*, event, code, scanned_by, client_scanned_at=None, device_id=None, was_offline_sync=False):
     """
     Validates a scanned code against the database and records the attempt.

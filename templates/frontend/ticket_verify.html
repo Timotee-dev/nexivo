@@ -104,11 +104,31 @@ async function verify() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: payload })
     });
-    const data = await res.json();
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    if (!data || !data.result || (res.status >= 500)) {
+      // Server or network trouble is NOT the same as a bad ticket.
+      showRetry();
+      return;
+    }
     showResult(data);
   } catch(e) {
-    showError('Network error. Please try again.');
+    showRetry();
   }
+}
+
+function showRetry() {
+  const card = document.getElementById('card');
+  card.className = 'card card--used';
+  card.innerHTML = `
+    <div class="nexivo-logo">Nexiv<span>o</span></div>
+    <div class="icon">🔄</div>
+    <div class="status">Couldn't check right now</div>
+    <hr class="divider">
+    <div class="msg">This does NOT mean the ticket is invalid. Check the connection and tap Try again.</div>
+    <button onclick="location.reload()" style="margin-top:14px;padding:10px 22px;border:0;border-radius:8px;font-weight:700;cursor:pointer">Try again</button>
+    <div class="powered">Powered by <strong>Nexivo</strong></div>
+  `;
 }
 
 function showResult(data) {
@@ -137,6 +157,8 @@ function showResult(data) {
       <div class="msg">This ticket has already been checked in.</div>
       <div class="powered">Powered by <strong>Nexivo</strong></div>
     `;
+  } else if (data.result === 'error') {
+    showError(data.message || 'This ticket could not be found.');
   } else {
     showError(data.message || 'This ticket is not valid.');
   }
