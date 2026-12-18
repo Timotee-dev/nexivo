@@ -45,10 +45,12 @@ class BankSubmissionTest(TestCase):
             "bank_name": "Guaranty Trust Bank", "bank_code": "058",
             "account_number": "0123456789",
         }, format="json")
-        self.assertEqual(resp.status_code, 202)
+        # Paystack can't be reached in tests, so the host is told it failed
+        # (not "in progress") — but the details are still saved for a retry.
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("Paystack could not verify", resp.json()["detail"])
         profile = HostProfile.objects.get(user=self.host)
         self.assertEqual(profile.bank_code, "058")
-        # Submitting is not the same as being verified.
         self.assertFalse(profile.bank_details_verified)
 
     def test_a_customer_cannot_submit_bank_details(self):

@@ -54,7 +54,7 @@
         <option value="030">Heritage Bank</option>
         <option value="301">Jaiz Bank</option>
         <option value="082">Keystone Bank</option>
-        <option value="526">Moniepoint MFB</option>
+        <option value="50515">Moniepoint MFB</option>
         <option value="076">Polaris Bank</option>
         <option value="101">ProvidusBank</option>
         <option value="221">Stanbic IBTC Bank</option>
@@ -68,7 +68,7 @@
         <option value="057">Zenith Bank</option>
         <option value="120001">9Payment Service Bank</option>
         <option value="565">Carbon</option>
-        <option value="090270">Kuda Bank</option>
+        <option value="50211">Kuda Bank</option>
         <option value="999992">OPay Digital Services</option>
         <option value="999991">PalmPay</option>
       </select>
@@ -95,6 +95,17 @@
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
   Auth.requireAuth();
+  // Live bank list from Paystack, so codes are always the ones Paystack accepts.
+  try {
+    const banks = await Api.get('/auth/banks/');
+    const sel = document.getElementById('bank-code');
+    if (sel && Array.isArray(banks) && banks.length > 10) {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">Select your bank…</option>' +
+        banks.map(b => `<option value="${b.code}">${b.name.replace(/</g, '&lt;')}</option>`).join('');
+      if (cur) sel.value = cur;
+    }
+  } catch (e) { /* keep the built-in list */ }
 
   // Already set up, or not a host? Nothing to do here.
   try {

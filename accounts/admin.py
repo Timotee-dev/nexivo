@@ -38,6 +38,24 @@ class HostProfileAdmin(admin.ModelAdmin):
         "id", "total_events_created", "total_tickets_sold",
         "total_revenue", "average_rating", "created_at", "updated_at",
     ]
+    actions = ["retry_paystack_subaccount"]
+
+    @admin.action(description="🏦 Create / retry Paystack subaccount (shows Paystack's answer)")
+    def retry_paystack_subaccount(self, request, queryset):
+        from django.contrib import messages
+        from payments.tasks import create_host_subaccounts
+        for profile in queryset.select_related("user"):
+            if profile.paystack_subaccount_code:
+                self.message_user(request, f"{profile.user.email}: already has {profile.paystack_subaccount_code}.")
+                continue
+            outcome = create_host_subaccounts(profile.id) or {}
+            if outcome.get("ok"):
+                profile.refresh_from_db()
+                self.message_user(request, f"{profile.user.email}: subaccount created "
+                                           f"({profile.paystack_subaccount_code}). Paid tickets enabled.")
+            else:
+                self.message_user(request, f"{profile.user.email}: Paystack said — "
+                                           f"{outcome.get('error') or 'missing bank details'}", level=messages.ERROR)
 
 
 

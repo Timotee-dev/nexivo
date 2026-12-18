@@ -28,6 +28,7 @@ def create_host_subaccounts(host_profile_id):
         return
 
     any_succeeded = False
+    paystack_error = None
 
     # Only try Paystack if key is configured
     paystack_key = getattr(settings, 'PAYSTACK_SECRET_KEY', '')
@@ -42,10 +43,13 @@ def create_host_subaccounts(host_profile_id):
                 any_succeeded = True
                 logger.info("Created Paystack subaccount for host_profile=%s: %s", host_profile_id, subaccount_code)
             else:
+                paystack_error = "Paystack did not return a subaccount."
                 logger.error("Paystack subaccount creation returned no code: %s", result)
         except GatewayError as exc:
+            paystack_error = _paystack_message(exc)
             logger.error("Failed to create Paystack subaccount for host_profile=%s: %s", host_profile_id, exc)
         except Exception:
+            paystack_error = "Could not reach Paystack. Please try again."
             logger.exception("Unexpected error creating Paystack subaccount for host_profile=%s", host_profile_id)
     else:
         logger.warning("PAYSTACK_SECRET_KEY not set — skipping Paystack subaccount creation")
@@ -86,3 +90,14 @@ def create_host_subaccounts(host_profile_id):
         "paystack_subaccount_code", "flutterwave_subaccount_id",
         "stripe_connect_account_id", "bank_details_verified", "can_sell_paid_tickets",
     ])
+    return {"ok": bool(profile.paystack_subaccount_code), "error": paystack_error}
+
+
+def _paystack_message(exc):
+    """Pull Paystack's human message out of 'Paystack error 400: {...}'."""
+    import json
+    text = str(exc)
+    try:
+        return json.loads(text[text.index("{"):]).get("message") or text
+    except Exception:
+        return "Paystack rejected these bank details. Check the bank and account number."

@@ -168,10 +168,37 @@ class SubmitBankAccountView(APIView):
         profile.bank_details_verified = False
         profile.save()
 
+        from django.conf import settings as dj_settings
         from payments.tasks import create_host_subaccounts
-        create_host_subaccounts(profile.id)
+        outcome = create_host_subaccounts(profile.id) or {}
 
-        return Response({"detail": "Bank details submitted. Verification in progress."}, status=202)
+        # Tell the host straight away if Paystack rejected the details, instead
+        # of "verification in progress" while nothing is actually happening.
+        if getattr(dj_settings, "PAYSTACK_SECRET_KEY", "") and not outcome.get("ok"):
+            return Response({"detail": f"Paystack could not verify this account: "
+                                       f"{outcome.get('error') or 'please check the bank and account number.'}"},
+                            status=400)
+
+        return Response({"detail": "Bank account verified. You can now sell paid tickets."}, status=202)
+
+
+class BankListView(APIView):
+    """GET /api/v1/auth/banks/ — Nigerian banks exactly as Paystack names and codes them."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from django.core.cache import cache
+        banks = cache.get("paystack_banks_ng")
+        if not banks:
+            try:
+                from payments.gateways.paystack import PaystackClient
+                banks = PaystackClient().list_banks()
+                if banks:
+                    cache.set("paystack_banks_ng", banks, 60 * 60 * 24)
+            except Exception:
+                banks = []
+        return Response(banks)
 
 
 # ── CAPTCHA ────────────────────────────────────────────────────────────────

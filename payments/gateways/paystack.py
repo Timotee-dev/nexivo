@@ -86,6 +86,15 @@ class PaystackClient(BaseGatewayClient):
         result = data.get("data", {})
         return {"subaccount_code": result.get("subaccount_code"), "raw": data}
 
+    def list_banks(self):
+        data = self._request("GET", "/bank", params={"country": "nigeria", "currency": "NGN", "perPage": 200})
+        seen, banks = set(), []
+        for b in data.get("data", []):
+            if b.get("active", True) and not b.get("is_deleted") and b.get("code") and b["code"] not in seen:
+                seen.add(b["code"])
+                banks.append({"name": b["name"], "code": b["code"]})
+        return sorted(banks, key=lambda b: b["name"].lower())
+
     def initiate_refund(self, *, gateway_transaction_id, amount):
         payload = {"transaction": gateway_transaction_id}
         if amount is not None:
