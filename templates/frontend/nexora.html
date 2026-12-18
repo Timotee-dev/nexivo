@@ -23,6 +23,8 @@
   .nx-section h2 { font-size: .8125rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-mute); margin: 0; font-weight: 700; }
 
   .nx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+  #nx-today { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  @media (min-width: 1100px) { #nx-today { grid-template-columns: repeat(7, 1fr); } }
   .nx-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 18px 16px; min-width: 0; }
   .nx-kpi--gold { border-color: rgba(212,175,70,.35); background: linear-gradient(135deg, var(--gold-subtle), transparent); }
   .nx-kpi__label { font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-mute); font-weight: 600; }
@@ -105,7 +107,7 @@
     </div>
     <div class="nx-actions">
       <div class="nx-period" id="nx-period">
-        <button data-d="7">7 days</button><button data-d="30" class="on">30 days</button>
+        <button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button>
         <button data-d="90">90 days</button><button data-d="365">1 year</button>
       </div>
       <button class="btn btn--outline btn--sm" onclick="nxLoad()">↻ Refresh</button>
@@ -115,7 +117,7 @@
 
   <div class="nx-alerts" id="nx-alerts"></div>
 
-  <div class="nx-section"><h2>Today</h2></div>
+  <div class="nx-section"><h2 id="nx-top-title">Last 30 days</h2></div>
   <div class="nx-kpis" id="nx-today"></div>
 
   <div class="nx-section"><h2>Events</h2>
@@ -232,7 +234,7 @@
     catch (e) { $('nx-updated').textContent = 'Could not load: ' + (e.detail || e.message || e); return; }
     const m = d.money, t = d.tickets, u = d.users, h = d.health;
     $('nx-updated').textContent = `Updated ${when(d.generated_at)} · refreshes every minute`;
-    $('nx-period-label').textContent = `"This period" = last ${days} days`;
+    $('nx-period-label').textContent = days === 1 ? '"This period" = today' : `"This period" = last ${days} days`;
 
     // needs attention
     const alerts = [
@@ -249,14 +251,19 @@
       ? alerts.map(([c, l, href]) => `<a class="nx-alert" href="${href}"><b>${c}</b> ${l} →</a>`).join('')
       : '<span class="nx-alert nx-alert--ok"><b>✓</b> Nothing needs your attention</span>';
 
+    // Top row follows the period buttons: "Today" for 1, else the last N days.
+    const isToday = days === 1;
+    const top = isToday ? d.today : d.range;
+    const w = isToday ? 'today' : '';   // the heading already names the period
+    $('nx-top-title').textContent = isToday ? 'Today' : (days === 365 ? 'Last 12 months' : `Last ${days} days`);
     $('nx-today').innerHTML = [
-      kpi('Your cut today', naira(d.today.commission), 'Your 5% — this is yours', true),
-      kpi('Ticket sales today', naira(d.today.gmv), `${n(d.today.payments)} payment${d.today.payments === 1 ? '' : 's'} · what buyers paid`),
-      kpi('Paystack fees today', naira(d.today.paystack_fees), 'Paystack keeps this, not you'),
-      kpi('Hosts got today', naira(d.today.host_share), 'After your 5% and Paystack fees'),
-      kpi('Tickets today', n(d.today.tickets)),
-      kpi('Checked in today', n(d.today.checked_in)),
-      kpi('Sign-ups today', n(d.today.signups)),
+      kpi(`Your cut ${w}`.trim(), naira(top.commission), 'Your 5% — this is yours', true),
+      kpi(`Ticket sales ${w}`.trim(), naira(top.gmv), `${n(top.payments)} payment${top.payments === 1 ? '' : 's'} · what buyers paid`),
+      kpi(`Paystack fees ${w}`.trim(), naira(top.paystack_fees), 'Paystack keeps this, not you'),
+      kpi(`Hosts got ${w}`.trim(), naira(top.host_share), 'After your 5% and Paystack fees'),
+      kpi(`Tickets ${w}`.trim(), n(top.tickets)),
+      kpi(`Checked in ${w}`.trim(), n(top.checked_in)),
+      kpi(`Sign-ups ${w}`.trim(), n(top.signups)),
     ].join('');
 
     $('nx-money').innerHTML = [

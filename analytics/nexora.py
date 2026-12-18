@@ -54,7 +54,10 @@ def nexora_dashboard(days=30):
     from tickets.models import Ticket
 
     now = timezone.now()
-    since = now - timedelta(days=days)
+    # "1 day" means today (since midnight Lagos time), not the last 24 hours,
+    # so every "today" figure on the page agrees.
+    since = (timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+             if days == 1 else now - timedelta(days=days))
     today = timezone.localdate()
 
     paid = Payment.objects.filter(status=Payment.Status.SUCCESSFUL)
@@ -202,6 +205,19 @@ def nexora_dashboard(days=30):
         "signups": users["new_today"],
     }
 
+    # ── the selected period, shaped like "today" for the top of the page ──
+    _p = period
+    range_block = {
+        "gmv": _p["gmv"], "commission": _p["commission"],
+        "paystack_fees": _p["paystack_fees"], "host_share": _p["host_share"],
+        "payments": _p["payments"],
+        "tickets": int(BookingItem.objects.filter(
+            booking__in=real_bookings, booking__confirmed_at__gte=since
+        ).aggregate(t=Sum("quantity"))["t"] or 0),
+        "checked_in": Ticket.objects.filter(checked_in_at__gte=since).count(),
+        "signups": users["new_in_period"],
+    }
+
     # ── recent activity ───────────────────────────────────────────────
     recent_payments = [{
         "ref": p.gateway_reference, "email": p.customer.email if p.customer_id else "",
@@ -275,6 +291,7 @@ def nexora_dashboard(days=30):
             "avg_order": round(all_time["gmv"] / all_time["payments"], 2) if all_time["payments"] else 0,
         },
         "today": today_block,
+        "range": range_block,
         "tickets": {
             "sold": int(sold_items.aggregate(t=Sum("quantity"))["t"] or 0),
             "sold_period": int(sold_items.filter(booking__confirmed_at__gte=since)

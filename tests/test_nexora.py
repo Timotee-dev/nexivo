@@ -57,6 +57,11 @@ class NexoraTest(TestCase):
         self.assertAlmostEqual(d["today"]["commission"] + d["today"]["paystack_fees"]
                                + d["today"]["host_share"], d["today"]["gmv"], places=2)
         self.assertEqual(d["money"]["all_time"]["paystack_fees"], fee)
+        # the top row follows the period buttons
+        self.assertEqual(d["range"]["gmv"], 7305.0)
+        self.assertEqual(d["range"]["tickets"], 2)
+        d1 = auth_client(self.admin).get(URL + "?days=1").json()
+        self.assertEqual(d1["range"]["gmv"], d1["today"]["gmv"])
         self.assertEqual(len(d["charts"]["daily"]), 7)
         ev = next(e for e in d["events"] if e["id"] == str(self.event.id))
         self.assertEqual((ev["tickets_sold"], ev["complimentary"]), (2, 1))
