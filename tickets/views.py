@@ -262,12 +262,16 @@ class PublicScanView(APIView):
         if not code:
             return Response({"result": "error", "message": "No code provided."}, status=400)
 
-        result = process_scan(
-            event=event,
-            code=code,
-            scanned_by=None,
-            client_scanned_at=request.data.get("client_scanned_at"),
-        )
+        if request.data.get("peek"):
+            from tickets.scanning import peek_ticket
+            result = peek_ticket(event=event, code=code)
+        else:
+            result = process_scan(
+                event=event,
+                code=code,
+                scanned_by=None,
+                client_scanned_at=request.data.get("client_scanned_at"),
+            )
 
         ticket = result.get("ticket")
         return Response({

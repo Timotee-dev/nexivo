@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     grid.innerHTML = data.results.map(e => `
       <a href="/dashboard/scanner/${e.id}/" class="card" style="display:block;text-decoration:none">
         <div class="card__body">
-          <h3 class="card__title" style="margin-bottom:8px">${e.title}</h3>
+          <h3 class="card__title" style="margin-bottom:8px">${escHtml(e.title)}</h3>
           <p class="text-muted" style="font-size:.875rem">${new Date(e.start_datetime).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'})}</p>
           <div class="flex-between mt-16">
             <span class="badge badge--green">Published</span>

@@ -195,6 +195,10 @@
 <script>
 const EVENT_ID = '{{ event.id }}';
 const EVENT_SLUG = '{{ event.slug }}';
+// Mark this phone as a gate device for this event: QR links opened with the
+// phone camera on it will check people in. On any other phone they only show
+// the ticket's status, so a buyer testing their own QR never uses it up.
+try { localStorage.setItem('nexivo_gate:' + EVENT_SLUG, '1'); } catch (_) {}
 let scanning = true;
 let checkedIn = 0;
 

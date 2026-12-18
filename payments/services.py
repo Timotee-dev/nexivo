@@ -99,6 +99,12 @@ def initialize_payment(*, booking, gateway, ip_address=None):
         logger.warning("Payment %s flagged for review (score=%s): %s", payment.id, risk_score, risk_reasons)
 
     host_profile = getattr(booking.event.host, "host_profile", None)
+    if (gateway == Payment.Gateway.PAYSTACK and booking.total_amount > 0
+            and not (host_profile and host_profile.paystack_subaccount_code)):
+        # Without a subaccount Paystack would put the whole payment in the
+        # platform's balance and the host would get nothing automatically.
+        raise ValueError("This event can't take payments yet — the organiser's payout "
+                         "account isn't set up. Please try again later.")
     client = get_gateway_client(gateway)
     callback_url = f"{settings.FRONTEND_URL}/checkout/callback"
 

@@ -157,6 +157,8 @@ class MarketerWithdrawView(APIView):
     def post(self, request):
         try:
             marketer = request.user.marketer_profile
+            # Lock the wallet so two taps at once can't both pay out.
+            marketer = type(marketer).objects.select_for_update().get(pk=marketer.pk)
         except Exception:
             return Response({"detail": "Not a marketer."}, status=404)
 
@@ -180,6 +182,9 @@ class MarketerWithdrawView(APIView):
             amount=amount,
             status=MarketerWithdrawal.Status.PROCESSING,
         )
+        # Reserve the money first so the balance can never be spent twice.
+        marketer.wallet_balance -= amount
+        marketer.save(update_fields=['wallet_balance'])
 
         # Initiate Paystack transfer
         reference = f"NXM-WD-{uuid.uuid4().hex[:10].upper()}"
@@ -208,10 +213,8 @@ class MarketerWithdrawView(APIView):
                 withdrawal.paystack_reference = reference
                 withdrawal.save()
 
-                # Deduct from wallet
-                marketer.wallet_balance -= amount
                 marketer.total_withdrawn += amount
-                marketer.save(update_fields=['wallet_balance', 'total_withdrawn'])
+                marketer.save(update_fields=['total_withdrawn'])
 
                 return Response({
                     "detail": f"₦{amount:,.0f} transferred to your bank account successfully.",
@@ -222,13 +225,18 @@ class MarketerWithdrawView(APIView):
                 withdrawal.status = MarketerWithdrawal.Status.FAILED
                 withdrawal.failure_reason = data.get('message', 'Transfer failed')
                 withdrawal.save()
+                marketer.wallet_balance += amount
+                marketer.save(update_fields=['wallet_balance'])
                 return Response({"detail": data.get('message', 'Transfer failed. Please try again.')}, status=400)
 
         except Exception as e:
-            withdrawal.status = MarketerWithdrawal.Status.FAILED
-            withdrawal.failure_reason = str(e)
+            # Unknown outcome: Paystack may still send it. Keep it reserved
+            # for an admin to reconcile instead of letting them retry.
+            withdrawal.failure_reason = f"Unknown outcome, check Paystack ref {reference}: {e}"
+            withdrawal.paystack_reference = reference
             withdrawal.save()
-            return Response({"detail": "Transfer failed. Please try again later."}, status=500)
+            return Response({"detail": "Transfer is being checked. Please don't retry; "
+                                       "we'll confirm it shortly."}, status=202)
 
 
 # ── Public — validate referral code ──────────────────────────────────────

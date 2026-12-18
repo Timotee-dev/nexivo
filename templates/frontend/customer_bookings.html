@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     tbody.innerHTML = data.results.map(b => `
       <tr>
         <td><code style="font-size:.8125rem">${b.booking_reference}</code></td>
-        <td>${b.event?.title || '—'}</td>
+        <td>${escHtml(b.event?.title || '—')}</td>
         <td>${b.ticket_count}</td>
         <td class="fw-600">₦${Number(b.display_total ?? b.total_amount).toLocaleString()}</td>
         <td><span class="badge badge--${b.status === 'confirmed' ? 'green' : b.status === 'cancelled' ? 'red' : 'grey'}">${b.status}</span></td>

@@ -68,8 +68,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       tbody.innerHTML = data.results.map(b => `
         <tr>
           <td><code style="font-size:.8125rem">${b.booking_reference}</code></td>
-          <td>${b.customer_name}<br><small class="text-muted">${b.customer_email}</small></td>
-          <td style="font-size:.875rem">${b.event?.title || '—'}</td>
+          <td>${escHtml(b.customer_name)}<br><small class="text-muted">${escHtml(b.customer_email)}</small></td>
+          <td style="font-size:.875rem">${escHtml(b.event?.title || '—')}</td>
           <td style="font-size:.875rem">${b.items?.map(i => i.ticket_type_name).join(', ') || '—'}</td>
           <td>${b.ticket_count}</td>
           <td>₦${Number(b.total_amount).toLocaleString()}</td>

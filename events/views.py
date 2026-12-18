@@ -578,6 +578,19 @@ class TicketTypeDetailView(generics.RetrieveUpdateDestroyAPIView):
         if obj.event.host != request.user and not request.user.is_super_admin:
             raise PermissionDenied("You do not own this event.")
 
+    def perform_update(self, serializer):
+        # Same rule as creating: no paid price until the host's payout account
+        # exists, or buyers' money would arrive with no split to the host.
+        tt = serializer.instance
+        data = serializer.validated_data
+        is_free = data.get("is_free", tt.is_free)
+        price = data.get("price", tt.price) or 0
+        if not is_free and price > 0:
+            profile = getattr(tt.event.host, "host_profile", None)
+            if not (profile and profile.can_sell_paid_tickets):
+                raise PermissionDenied("Add your bank account before setting a price on tickets.")
+        serializer.save()
+
 
 class EventSponsorListCreateView(generics.ListCreateAPIView):
     """

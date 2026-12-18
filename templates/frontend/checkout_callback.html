@@ -55,12 +55,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     // checking instead of telling the buyer "pending" and leaving them to
     // assume their money vanished — that is what makes people message you.
     const verify = async () => {
-      const res = await fetch('/api/v1/payments/verify/', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ reference }),
-      });
-      return res.json();
+      let res;
+      try {
+        res = await fetch('/api/v1/payments/verify/', {
+          method: 'POST', headers, body: JSON.stringify({ reference }),
+        });
+        // An expired login must not make a paid buyer think they weren't
+        // charged: ask again as a guest (verification works without login).
+        if ((res.status === 401 || res.status === 403) && headers['Authorization']) {
+          delete headers['Authorization'];
+          res = await fetch('/api/v1/payments/verify/', {
+            method: 'POST', headers, body: JSON.stringify({ reference }),
+          });
+        }
+        const body = await res.json();
+        // Server/network hiccup: we don't know yet — keep checking, never "failed".
+        return body && body.status ? body : { status: 'pending' };
+      } catch (_) {
+        return { status: 'pending' };
+      }
     };
 
     let data = await verify();

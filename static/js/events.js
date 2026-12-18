@@ -1,9 +1,7 @@
 /**
  * NEXIVO — Events browse, search, filter, detail, checkout
  */
-function escHtml(s) {
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+// escHtml() lives in nexivo.js, loaded on every page.
 
 /* ── Event listing page ───────────────────────────────────────────────── */
 const EventBrowse = (() => {

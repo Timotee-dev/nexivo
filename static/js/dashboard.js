@@ -95,7 +95,7 @@ async function loadHostDashboard() {
     if (topList) {
       topList.innerHTML = data.top_events.map(e => `
         <tr>
-          <td>${e.title}</td>
+          <td>${escHtml(e.title)}</td>
           <td>${e.tickets_sold}</td>
           <td>₦${Number(e.revenue).toLocaleString()}</td>
           <td>⭐ ${parseFloat(e.rating).toFixed(1)}</td>
@@ -137,7 +137,7 @@ async function loadHostEvents() {
       }
       return `
       <tr>
-        <td><strong>${event.title}</strong><br><small class="text-muted">${new Date(event.start_datetime).toLocaleDateString()}</small></td>
+        <td><strong>${escHtml(event.title)}</strong><br><small class="text-muted">${new Date(event.start_datetime).toLocaleDateString()}</small></td>
         <td><span class="badge badge--${statusBadge(event.status, event.end_datetime)}">${statusLabel(event.status, event.end_datetime)}</span></td>
         <td>${event.tickets_sold_count}</td>
         <td><div class="table-actions">
@@ -169,7 +169,7 @@ function renderPastHostEvents(past) {
 
   list.innerHTML = past.map(e => `
     <tr>
-      <td><strong>${e.title}</strong><br><small class="text-muted">${new Date(e.start_datetime).toLocaleDateString()}</small></td>
+      <td><strong>${escHtml(e.title)}</strong><br><small class="text-muted">${new Date(e.start_datetime).toLocaleDateString()}</small></td>
       <td><span class="badge badge--gold">Completed</span></td>
       <td>${e.tickets_sold_count}</td>
       <td><div class="table-actions">

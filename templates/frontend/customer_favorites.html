@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <a href="/events/${e.slug}/" class="card" style="display:block">
         <div class="card__media"><img src="${e.banner_image || '/static/img/event-placeholder.svg'}" loading="lazy"></div>
         <div class="card__body">
-          <h3 class="card__title">${e.title}</h3>
+          <h3 class="card__title">${escHtml(e.title)}</h3>
           <div class="card__meta">
             <span>${new Date(e.start_datetime).toLocaleDateString()}</span>
             ${e.city ? `<span>${e.city}</span>` : ''}

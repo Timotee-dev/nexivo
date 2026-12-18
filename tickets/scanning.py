@@ -109,6 +109,30 @@ def process_scan(*, event, code, scanned_by, client_scanned_at=None, device_id=N
     }
 
 
+def peek_ticket(*, event, code):
+    """
+    Read-only look at a ticket: what a scan WOULD say, without checking it in
+    or logging anything. Used when an attendee (not gate staff) scans their
+    own QR with a phone camera, so testing a ticket never uses it up.
+    """
+    ticket_code = verify_qr_payload(code) or _normalise_typed_code(code)
+    ticket = (Ticket.objects.select_related("event", "ticket_type")
+              .filter(Q(ticket_code=ticket_code) | Q(barcode_value=ticket_code)).first())
+    if not ticket:
+        return {"result": TicketScanLog.Result.INVALID, "message": "Ticket code not recognized.", "ticket": None}
+    if ticket.event_id != event.id:
+        return {"result": TicketScanLog.Result.WRONG_EVENT,
+                "message": f"This ticket belongs to a different event ('{ticket.event.title}').", "ticket": ticket}
+    if ticket.status in (Ticket.Status.CANCELLED, Ticket.Status.REFUNDED):
+        return {"result": TicketScanLog.Result.CANCELLED_TICKET,
+                "message": f"This ticket has been {ticket.status} and is no longer valid.", "ticket": ticket}
+    if ticket.status == Ticket.Status.USED:
+        return {"result": TicketScanLog.Result.DUPLICATE,
+                "message": f"Already checked in at {timezone.localtime(ticket.checked_in_at):%I:%M %p}.",
+                "ticket": ticket}
+    return {"result": "valid", "message": "Valid ticket — not checked in yet.", "ticket": ticket}
+
+
 def _log_scan(event, scanned_code, result, scanned_by, client_scanned_at, device_id, was_offline_sync, ticket):
     try:
         TicketScanLog.objects.create(

@@ -277,6 +277,17 @@ class AffiliateBankAccountView(APIView):
         except EventAffiliate.DoesNotExist:
             return Response({"detail": "Affiliate not found."}, status=404)
 
+        # The dashboard link is the only credential an affiliate has, and the
+        # host who made it knows it too. So a payout account can be set once
+        # from the link; changing it afterwards needs Nexivo support (admin),
+        # or the affiliate signed in to their own account.
+        if affiliate.paystack_recipient_code:
+            owner_signed_in = (request.user.is_authenticated and affiliate.affiliate_user_id
+                               and request.user.id == affiliate.affiliate_user_id)
+            if not (owner_signed_in or getattr(request.user, "is_super_admin", False)):
+                return Response({"detail": "A payout account is already saved. To change it, "
+                                           "contact Nexivo support."}, status=403)
+
         bank_code = request.data.get('bank_code', '').strip()
         account_number = request.data.get('account_number', '').strip()
 
@@ -327,7 +338,8 @@ class AffiliateWithdrawView(APIView):
     @transaction.atomic
     def post(self, request, affiliate_id):
         try:
-            affiliate = EventAffiliate.objects.get(id=affiliate_id)
+            # Lock the wallet so two requests at once can't both pay out.
+            affiliate = EventAffiliate.objects.select_for_update().get(id=affiliate_id)
         except EventAffiliate.DoesNotExist:
             return Response({"detail": "Affiliate not found."}, status=404)
 
@@ -346,6 +358,10 @@ class AffiliateWithdrawView(APIView):
         withdrawal = AffiliateWithdrawal.objects.create(
             affiliate=affiliate, amount=amount, status=AffiliateWithdrawal.Status.PROCESSING,
         )
+        # Take the money out of the wallet before asking Paystack, so the
+        # balance can never be spent twice; put it back if the transfer fails.
+        affiliate.wallet_balance -= amount
+        affiliate.save(update_fields=['wallet_balance'])
 
         reference = f"NXA-WD-{uuid.uuid4().hex[:10].upper()}"
         try:
@@ -366,17 +382,20 @@ class AffiliateWithdrawView(APIView):
                 withdrawal.status = AffiliateWithdrawal.Status.SUCCESS
                 withdrawal.paystack_transfer_code = data.get('data', {}).get('transfer_code', '')
                 withdrawal.save()
-                affiliate.wallet_balance -= amount
                 affiliate.total_withdrawn += amount
-                affiliate.save(update_fields=['wallet_balance', 'total_withdrawn'])
+                affiliate.save(update_fields=['total_withdrawn'])
                 return Response({"detail": f"₦{amount:,.0f} transferred successfully.", "new_balance": str(affiliate.wallet_balance)})
             else:
                 withdrawal.status = AffiliateWithdrawal.Status.FAILED
                 withdrawal.failure_reason = data.get('message', '')
                 withdrawal.save()
+                affiliate.wallet_balance += amount
+                affiliate.save(update_fields=['wallet_balance'])
                 return Response({"detail": data.get('message', 'Transfer failed.')}, status=400)
         except Exception as e:
-            withdrawal.status = AffiliateWithdrawal.Status.FAILED
-            withdrawal.failure_reason = str(e)
+            # Unknown outcome (timeout etc.): Paystack may still send it, so keep
+            # the money reserved and leave it for an admin to reconcile.
+            withdrawal.failure_reason = f"Unknown outcome, check Paystack ref {reference}: {e}"
             withdrawal.save()
-            return Response({"detail": "Transfer failed. Please try again."}, status=500)
+            return Response({"detail": "Transfer is being checked. Please don't retry; "
+                                       "we'll confirm it shortly."}, status=202)

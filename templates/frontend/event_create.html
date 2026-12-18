@@ -486,14 +486,14 @@ function buildReview() {
     : `${document.getElementById('f-venue').value}, ${document.getElementById('f-city').value}`;
 
   const ticketRows = getTicketData().map(t =>
-    `<tr><td style="padding:6px 0">${t.name}</td><td>₦${t.price.toLocaleString()}</td><td>${t.quantity_total} tickets</td></tr>`
+    `<tr><td style="padding:6px 0">${escHtml(t.name)}</td><td>₦${t.price.toLocaleString()}</td><td>${t.quantity_total} tickets</td></tr>`
   ).join('');
 
   // Sponsors are optional, so the row only appears when there are some.
   const sponsors = getSponsorData();
   const sponsorRow = sponsors.length
     ? `<tr><td style="padding:8px 0;color:var(--muted);font-size:.875rem;vertical-align:top">Sponsors</td>
-           <td>${sponsors.map(s => s.name).join(', ')}</td></tr>`
+           <td>${escHtml(sponsors.map(s => s.name).join(', '))}</td></tr>`
     : '';
 
   document.getElementById('review-box').innerHTML = `

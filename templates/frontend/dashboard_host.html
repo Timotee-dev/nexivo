@@ -302,7 +302,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const statusText = label[e.status] || (new Date(e.date) < new Date() ? 'Past' : '—');
           const statusColor = e.status === 'published' ? 'var(--success)' : 'var(--text-mute)';
           return `<tr>
-            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${e.title}">${e.title}</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(e.title)}">${escHtml(e.title)}</td>
             <td>${Number(e.tickets_sold || 0).toLocaleString()}</td>
             <td style="color:var(--gold);font-weight:600">₦${rev.toLocaleString()}</td>
             <td><span style="color:${statusColor};font-size:.75rem;font-weight:600">${statusText}</span></td>

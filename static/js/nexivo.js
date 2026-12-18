@@ -4,6 +4,12 @@
  * No external dependencies beyond the page itself.
  */
 
+/* Escape anything user-typed before it goes into innerHTML. */
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+
 /* ── Theme ────────────────────────────────────────────────────────────── */
 const Theme = (() => {
   const key = 'nexivo_theme';

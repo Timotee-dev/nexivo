@@ -67,10 +67,17 @@ class CheckoutView(APIView):
             raise ValidationError(exc.messages if hasattr(exc, "messages") else str(exc))
 
         from payments.services import initialize_payment
-        payment_init = initialize_payment(
-            booking=booking,
-            gateway=data["gateway"],
-        )
+        try:
+            payment_init = initialize_payment(
+                booking=booking,
+                gateway=data["gateway"],
+            )
+        except ValueError as exc:
+            # Payment can't start (e.g. organiser has no payout account):
+            # give the reserved tickets back and tell the buyer plainly.
+            from bookings.services import cancel_booking
+            cancel_booking(booking, reason=str(exc))
+            raise ValidationError(str(exc))
 
         return Response(
             {

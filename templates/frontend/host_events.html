@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tbody.innerHTML = data.results.map(e => `
         <tr>
           <td>
-            <strong>${e.title}</strong>
+            <strong>${escHtml(e.title)}</strong>
             ${e.is_featured ? '<span class="badge badge--gold" style="margin-left:6px">Featured</span>' : ''}
           </td>
           <td><span class="badge badge--grey">${e.event_type}</span></td>

@@ -24,7 +24,7 @@ from tickets.scanning import process_scan
 
 def make_setup():
     host = User.objects.create_user(email="host@t.test", password="pass", username="host", role=User.Role.HOST)
-    profile = HostProfile.objects.create(user=host, bank_details_verified=True)
+    profile = HostProfile.objects.create(user=host, bank_details_verified=True, paystack_subaccount_code="ACCT_test")
     profile.refresh_paid_ticket_eligibility()
 
     cust = User.objects.create_user(email="cust@t.test", password="pass", username="cust", role=User.Role.CUSTOMER)

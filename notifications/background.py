@@ -25,14 +25,18 @@ from django.db import close_old_connections
 logger = logging.getLogger("nexivo")
 
 
-def _run(task, args, kwargs):
-    close_old_connections()
+def _run(task, args, kwargs, own_thread=True):
+    # Only a thread of our own manages its DB connection; inline work shares
+    # the caller's connection (and transaction) and must leave it alone.
+    if own_thread:
+        close_old_connections()
     try:
         return task(*args, **kwargs)
     except Exception as exc:  # a task's own retry raises when called directly
         logger.error("Background %s failed: %s", getattr(task, "name", task), exc)
     finally:
-        close_old_connections()
+        if own_thread:
+            close_old_connections()
 
 
 def run_in_background(task, *args, **kwargs):
@@ -46,7 +50,7 @@ def run_in_background(task, *args, **kwargs):
                            getattr(task, "name", task), exc)
 
     if getattr(settings, "BACKGROUND_TASKS_INLINE", False):
-        _run(task, args, kwargs)
+        _run(task, args, kwargs, own_thread=False)
         return "inline"
 
     threading.Thread(target=_run, args=(task, args, kwargs), daemon=True,

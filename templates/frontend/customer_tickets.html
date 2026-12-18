@@ -81,17 +81,17 @@ async function loadTickets() {
         <div class="ticket-card" style="margin-bottom:16px;opacity:${isUsed ? '.65' : '1'}">
           <div class="ticket-card__event">
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px">
-              <span style="font-size:1.0625rem;font-weight:700">${event.title || 'Event'}</span>
+              <span style="font-size:1.0625rem;font-weight:700">${escHtml(event.title || 'Event')}</span>
               <span class="badge badge--${isUsed ? 'grey' : isPast ? 'grey' : 'green'}">
                 ${isUsed ? 'Used' : isPast ? 'Past' : 'Valid'}
               </span>
             </div>
             <div class="ticket-card__meta">
               ${event.start_datetime ? '<span>' + new Date(event.start_datetime).toLocaleDateString('en-NG', {weekday:'short',day:'numeric',month:'short',year:'numeric'}) + '</span>' : ''}
-              ${event.city ? '<span>' + (event.venue_name || event.city) + '</span>' : ''}
+              ${event.city ? '<span>' + escHtml(event.venue_name || event.city) + '</span>' : ''}
             </div>
             <div style="margin-top:8px;font-size:.875rem" class="text-muted">
-              ${t.ticket_type?.name || ''}
+              ${escHtml(t.ticket_type?.name || '')}
               &nbsp;·&nbsp;
               <code style="background:var(--surface-2);padding:2px 8px;border-radius:4px;font-size:.8125rem">${t.ticket_code}</code>
             </div>
@@ -100,13 +100,13 @@ async function loadTickets() {
             <div class="ticket-card__qr">
               <img src="${t.qr_image}"
                    style="width:80px;height:80px;border-radius:8px;cursor:pointer;border:2px solid var(--border);flex-shrink:0"
-                   onclick="showQR('${t.ticket_code}', '${t.qr_image}', '${event.title || ''}')"
+                   onclick="showQR('${t.ticket_code}', '${t.qr_image}', ${escHtml(JSON.stringify(event.title || ''))})"
                    alt="QR Code"
                    onerror="this.style.display='none'">
             </div>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--border)">
             ${t.qr_image ? `
-              <button class="btn btn--gold btn--sm" onclick="showQR('${t.ticket_code}', '${t.qr_image}', '${event.title || ''}')">
+              <button class="btn btn--gold btn--sm" onclick="showQR('${t.ticket_code}', '${t.qr_image}', ${escHtml(JSON.stringify(event.title || ''))})">
                 Show QR Code
               </button>
               <a href="/api/v1/tickets/${t.ticket_code}/download-qr/" download="nexivo-ticket-${t.ticket_code}.png" class="btn btn--outline btn--sm">

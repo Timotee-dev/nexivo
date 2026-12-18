@@ -94,15 +94,26 @@
 </div>
 
 <script>
-const payload = '{{ payload }}';
-const eventSlug = '{{ event_slug }}';
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const payload = '{{ payload|escapejs }}';
+const eventSlug = '{{ event_slug|escapejs }}';
 
-async function verify() {
+function isGateDevice() {
+  try { return localStorage.getItem('nexivo_gate:' + eventSlug) === '1'; } catch (_) { return false; }
+}
+
+function gateCheckIn() {
+  try { localStorage.setItem('nexivo_gate:' + eventSlug, '1'); } catch (_) {}
+  verify(false);
+}
+
+async function verify(peek = !isGateDevice()) {
+  if (!eventSlug) { showError('This QR code is not a valid Nexivo ticket.'); return; }
   try {
     const res = await fetch(`/api/v1/tickets/public-scan/${eventSlug}/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: payload })
+      body: JSON.stringify(peek ? { code: payload, peek: true } : { code: payload })
     });
     let data = null;
     try { data = await res.json(); } catch (_) { data = null; }
@@ -134,14 +145,28 @@ function showRetry() {
 function showResult(data) {
   const card = document.getElementById('card');
 
-  if (data.result === 'success') {
+  if (data.result === 'valid') {
+    // Read-only view (not a gate phone): the ticket is NOT used up.
     card.className = 'card card--success';
     card.innerHTML = `
       <div class="nexivo-logo">Nexiv<span>o</span></div>
       <div class="icon">✅</div>
       <div class="status">Valid Ticket</div>
-      <div class="name">${data.holder_name || 'Guest'}</div>
-      <div class="ticket-type">${data.ticket_type || ''}</div>
+      <div class="name">${esc(data.holder_name || 'Guest')}</div>
+      <div class="ticket-type">${esc(data.ticket_type || '')}</div>
+      <hr class="divider">
+      <div class="msg">Not checked in yet. Show this QR code at the gate.</div>
+      <button onclick="gateCheckIn()" style="margin-top:16px;padding:10px 18px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:8px;font-weight:600;cursor:pointer">Gate staff: check in</button>
+      <div class="powered">Powered by <strong>Nexivo</strong></div>
+    `;
+  } else if (data.result === 'success') {
+    card.className = 'card card--success';
+    card.innerHTML = `
+      <div class="nexivo-logo">Nexiv<span>o</span></div>
+      <div class="icon">✅</div>
+      <div class="status">Valid Ticket</div>
+      <div class="name">${esc(data.holder_name || 'Guest')}</div>
+      <div class="ticket-type">${esc(data.ticket_type || '')}</div>
       <hr class="divider">
       <div class="msg">Welcome! Enjoy the event 🎉</div>
       <div class="powered">Powered by <strong>Nexivo</strong></div>
@@ -152,7 +177,7 @@ function showResult(data) {
       <div class="nexivo-logo">Nexiv<span>o</span></div>
       <div class="icon">⚠️</div>
       <div class="status">Already Used</div>
-      <div class="name">${data.holder_name || ''}</div>
+      <div class="name">${esc(data.holder_name || '')}</div>
       <hr class="divider">
       <div class="msg">This ticket has already been checked in.</div>
       <div class="powered">Powered by <strong>Nexivo</strong></div>
@@ -172,7 +197,7 @@ function showError(msg) {
     <div class="icon">❌</div>
     <div class="status">Invalid Ticket</div>
     <hr class="divider">
-    <div class="msg">${msg}</div>
+    <div class="msg">${esc(msg)}</div>
     <div class="powered">Powered by <strong>Nexivo</strong></div>
   `;
 }
