@@ -145,6 +145,18 @@ class Event(models.Model):
             models.Index(fields=["host", "status"]),
         ]
 
+    @property
+    def currency(self):
+        """NGN for Nigerian hosts, USD for everyone else (core.regions)."""
+        from core.regions import currency_for
+        profile = getattr(self.host, "host_profile", None) if self.host_id else None
+        return currency_for(getattr(profile, "country_code", "NG") or "NG")
+
+    @property
+    def currency_symbol(self):
+        from core.regions import CURRENCY_SYMBOLS
+        return CURRENCY_SYMBOLS.get(self.currency, self.currency)
+
     def __str__(self):
         return self.title
 
@@ -363,6 +375,8 @@ class TicketType(models.Model):
             self.quantity_remaining = self.quantity_total
         if self.price == 0:
             self.is_free = True
+        if self._state.adding and self.event_id:
+            self.currency = self.event.currency   # the host's currency
         super().save(*args, **kwargs)
 
     def clean(self):

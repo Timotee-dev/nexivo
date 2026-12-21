@@ -96,6 +96,7 @@ class EventListSerializer(serializers.ModelSerializer):
     host = UserPublicSerializer(read_only=True)
     category = CategorySerializer(read_only=True)
     min_price = serializers.SerializerMethodField()
+    currency = serializers.CharField(read_only=True)
     is_upcoming = serializers.BooleanField(read_only=True)
     is_sold_out = serializers.BooleanField(read_only=True)
     distance_km = serializers.FloatField(read_only=True, required=False)
@@ -105,7 +106,7 @@ class EventListSerializer(serializers.ModelSerializer):
         fields = [
             "id", "title", "slug", "short_description", "event_type", "status",
             "host", "category", "banner_image", "city", "state", "country",
-            "start_datetime", "end_datetime", "is_featured", "min_price",
+            "start_datetime", "end_datetime", "is_featured", "min_price", "currency",
             "is_upcoming", "is_sold_out", "tickets_sold_count", "favorite_count",
             "average_rating", "review_count", "distance_km",
         ]
@@ -134,6 +135,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
     is_virtual = serializers.BooleanField(read_only=True)
     total_tickets_remaining = serializers.IntegerField(read_only=True)
     is_favorited = serializers.SerializerMethodField()
+    currency = serializers.CharField(read_only=True)
 
     class Meta:
         model = Event
@@ -148,7 +150,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "requires_age_verification", "minimum_age", "refund_policy",
             "terms_and_conditions", "ticket_types", "gallery_images", "sponsors",
             "is_upcoming", "is_live", "is_past", "is_sold_out", "is_physical",
-            "is_virtual", "total_tickets_remaining", "is_favorited",
+            "is_virtual", "total_tickets_remaining", "is_favorited", "currency",
             "published_at", "created_at", "updated_at", "marketer_referral_code",
         ]
         read_only_fields = [

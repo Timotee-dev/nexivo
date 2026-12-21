@@ -59,7 +59,7 @@
       <form id="tier-form" style="display:none;margin-top:18px;border-top:1px solid var(--border);padding-top:18px">
         <div class="mg-grid">
           <div><label class="mg-label" for="tf-name">Tier name</label><input class="mg-input" id="tf-name" required placeholder="e.g. Late bird"></div>
-          <div><label class="mg-label" for="tf-price">Price (₦)</label><input class="mg-input" id="tf-price" type="number" min="0" step="50" value="0" required></div>
+          <div><label class="mg-label" for="tf-price">Price</label><input class="mg-input" id="tf-price" type="number" min="0" step="50" value="0" required></div>
           <div><label class="mg-label" for="tf-qty">How many</label><input class="mg-input" id="tf-qty" type="number" min="1" value="100" required></div>
           <div><label class="mg-label" for="tf-max">Max per order</label><input class="mg-input" id="tf-max" type="number" min="1" value="10"></div>
         </div>
@@ -132,7 +132,7 @@
 const SLUG = "{{ slug|escapejs }}";
 let EVENT = null;
 
-const naira = n => '₦' + Number(n || 0).toLocaleString();
+const naira = n => Money.fmt(n || 0, EVENT?.currency || Money.hostCurrency());
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };

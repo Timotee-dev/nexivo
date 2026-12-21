@@ -25,6 +25,7 @@
 <script src="/static/js/dashboard.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
+  await Money.loadHost();
   Auth.requireAuth();
   const tbody = document.getElementById('payouts-tbody');
   try {
@@ -41,7 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <tr>
         <td>${new Date(p.scheduled_for).toLocaleDateString()}</td>
         <td><span style="text-transform:capitalize">${p.gateway}</span></td>
-        <td class="fw-600">₦${Number(p.amount).toLocaleString()}</td>
+        <td class="fw-600">${Money.host(p.amount)}</td>
         <td><span class="badge badge--${p.status === 'completed' ? 'green' : p.status === 'failed' ? 'red' : 'gold'}">${p.status}</span></td>
         <td>${p.payment_count} payment${p.payment_count !== 1 ? 's' : ''}</td>
       </tr>`).join('');

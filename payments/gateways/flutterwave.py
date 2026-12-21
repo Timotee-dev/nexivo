@@ -47,8 +47,11 @@ class FlutterwaveClient(BaseGatewayClient):
             "meta": metadata,
         }
         if subaccount_id and host_amount is not None:
+            # flat_subaccount = the exact amount the host's subaccount receives;
+            # everything else (our commission + fees) stays with the platform.
             payload["subaccounts"] = [
-                {"id": subaccount_id, "transaction_charge_type": "flat", "transaction_charge": str(host_amount)}
+                {"id": subaccount_id, "transaction_charge_type": "flat_subaccount",
+                 "transaction_charge": str(host_amount)}
             ]
 
         data = self._request("POST", "/payments", json=payload)
@@ -81,12 +84,24 @@ class FlutterwaveClient(BaseGatewayClient):
             "account_number": account_number,
             "business_name": host_profile.business_name or host_profile.user.username,
             "business_email": host_profile.user.email,
-            "split_type": "flat",
+            "business_mobile": getattr(host_profile.user, "phone_number", "") or "0000000000",
+            "country": (getattr(host_profile, "country_code", "") or "NG").upper(),
+            "split_type": "percentage",
             "split_value": 0,
         }
         data = self._request("POST", "/subaccounts", json=payload)
         result = data.get("data", {})
         return {"subaccount_code": str(result.get("id", "")), "raw": data}
+
+    def list_banks(self, country):
+        data = self._request("GET", f"/banks/{country.upper()}")
+        seen, banks = set(), []
+        for b in data.get("data", []):
+            code = str(b.get("code") or "")
+            if code and code not in seen:
+                seen.add(code)
+                banks.append({"name": b.get("name", code), "code": code})
+        return sorted(banks, key=lambda b: b["name"].lower())
 
     def initiate_refund(self, *, gateway_transaction_id, amount):
         payload = {}

@@ -39,7 +39,7 @@
       <label class="form-label">Discount Type *</label>
       <select class="form-input" id="c-type" onchange="toggleDiscountType()">
         <option value="percentage">Percentage (%)</option>
-        <option value="fixed">Fixed Amount (₦)</option>
+        <option value="fixed">Fixed Amount</option>
       </select>
     </div>
 
@@ -49,12 +49,12 @@
     </div>
 
     <div class="form-group" style="margin-bottom:16px" id="max-discount-group">
-      <label class="form-label">Max Discount Amount (₦) <span class="text-muted">(optional)</span></label>
+      <label class="form-label">Max Discount Amount <span class="text-muted">(optional)</span></label>
       <input class="form-input" id="c-max-discount" type="number" min="0" placeholder="e.g. 5000">
     </div>
 
     <div class="form-group" style="margin-bottom:16px">
-      <label class="form-label">Minimum Order Amount (₦) <span class="text-muted">(optional)</span></label>
+      <label class="form-label">Minimum Order Amount <span class="text-muted">(optional)</span></label>
       <input class="form-input" id="c-min-order" type="number" min="0" placeholder="e.g. 2500">
     </div>
 
@@ -82,6 +82,7 @@
 <script src="/static/js/nexivo.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
+  await Money.loadHost();
   Auth.requireAuth();
   await loadEvents();
   await loadCoupons();
@@ -136,7 +137,7 @@ async function loadCoupons() {
                 </td>
                 <td style="font-size:.875rem" class="text-muted">${c.event_title || 'All Events'}</td>
                 <td style="font-size:.875rem">
-                  ${c.discount_type === 'percentage' ? c.discount_value + '%' : '₦' + Number(c.discount_value).toLocaleString()} off
+                  ${c.discount_type === 'percentage' ? c.discount_value + '%' : Money.host(c.discount_value)} off
                 </td>
                 <td style="font-size:.875rem">
                   ${c.times_used}${c.max_uses ? ' / ' + c.max_uses : ''}
@@ -168,7 +169,7 @@ async function loadCoupons() {
 
 function toggleDiscountType() {
   const type = document.getElementById('c-type').value;
-  document.getElementById('c-value-label').textContent = type === 'percentage' ? 'Discount Value (%) *' : 'Discount Value (₦) *';
+  document.getElementById('c-value-label').textContent = type === 'percentage' ? 'Discount Value (%) *' : `Discount Value (${Money.sym(Money.hostCurrency())}) *`;
   document.getElementById('max-discount-group').style.display = type === 'percentage' ? '' : 'none';
 }
 

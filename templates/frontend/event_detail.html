@@ -4,6 +4,7 @@
 {% block content %}
 <input type="hidden" id="event-id" value="{{ event.id }}">
 <input type="hidden" id="event-slug" value="{{ event.slug }}">
+<input type="hidden" id="event-currency" value="{{ event.currency }}">
 <input type="hidden" id="countdown-date" value="{{ event.start_datetime|date:'c' }}">
 
 <style>
@@ -575,7 +576,7 @@
           <div style="flex:1">
             <div style="font-weight:700;font-size:1rem;margin-bottom:4px">{{ tt.name }}</div>
             {% if tt.perks %}<div style="font-size:.8rem;color:var(--text-mute);margin-bottom:6px">{{ tt.perks|join:" · " }}</div>{% endif %}
-            <div style="font-size:1.125rem;font-weight:700;color:var(--gold)">{% if tt.is_free %}Free{% else %}₦{{ tt.price|floatformat:0 }}{% endif %}</div>
+            <div style="font-size:1.125rem;font-weight:700;color:var(--gold)">{% if tt.is_free %}Free{% else %}{{ event.currency_symbol }}{{ tt.price|floatformat:-2 }}{% endif %}</div>
           </div>
           <div style="display:flex;align-items:center;gap:0">
             <button class="qty-v2__btn qty-btn" data-dir="down" style="border-radius:6px 0 0 6px;border-right:none">−</button>
@@ -711,7 +712,7 @@
             </div>
             <div class="ticket-row-v2__info">
               <div class="ticket-row-v2__name">{{ tt.name }}</div>
-              <div class="ticket-row-v2__price">{% if tt.is_free %}Free{% else %}₦{{ tt.price|floatformat:0 }}{% endif %}</div>
+              <div class="ticket-row-v2__price">{% if tt.is_free %}Free{% else %}{{ event.currency_symbol }}{{ tt.price|floatformat:-2 }}{% endif %}</div>
               {% if tt.perks %}<div class="ticket-row-v2__perks">{{ tt.perks|join:" · " }}</div>{% endif %}
             </div>
             <div class="qty-control qty-v2" style="display:flex;align-items:center;gap:0">
@@ -732,18 +733,16 @@
 
         <!-- Order total -->
         <div class="checkout-v2__total">
-          <div class="checkout-v2__total-row"><span>Subtotal</span><span id="checkout-subtotal">₦0</span></div>
+          <div class="checkout-v2__total-row"><span>Subtotal</span><span id="checkout-subtotal">{{ event.currency_symbol }}0</span></div>
           <div id="coupon-row" class="hidden checkout-v2__total-row"><span>Discount</span><span id="coupon-discount" class="text-success"></span></div>
-          <div class="checkout-v2__total-row final"><span>Total</span><span id="checkout-final">₦0</span></div>
+          <div class="checkout-v2__total-row final"><span>Total</span><span id="checkout-final">{{ event.currency_symbol }}0</span></div>
         </div>
 
         <!-- Payment gateway tabs -->
         <div style="padding:16px 24px">
-          <div class="checkout-v2__section-label" style="margin-bottom:10px">Pay with</div>
-          <div class="pay-tabs" style="margin-bottom:16px">
-            <button class="pay-tab active" data-gw="paystack">Paystack</button>
-            <button class="pay-tab" data-gw="flutterwave">Flutterwave</button>
-            <button class="pay-tab" data-gw="stripe">Stripe</button>
+          <div class="checkout-v2__section-label" style="margin-bottom:6px">Pay with</div>
+          <div class="text-muted" style="font-size:.85rem;margin-bottom:16px">
+            {% if event.currency == "NGN" %}Card, bank transfer or USSD{% else %}Card (Visa, Mastercard and more) · prices in US dollars{% endif %}
           </div>
           <!-- hidden radios for JS compatibility -->
           <div style="display:none">
@@ -757,7 +756,7 @@
         <!-- Secure badge -->
         <div class="secure-badge" style="border-top:1px solid var(--border)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Secure Checkout — Your payment is secured by Paystack, Flutterwave and Stripe.
+          Secure Checkout — Your payment is processed securely and never stored by Nexivo.
         </div>
 
         <div style="display:flex;justify-content:center;gap:12px;padding:12px 24px 20px;border-top:1px solid var(--border)">
@@ -783,7 +782,7 @@
     <div class="mobile-checkout-bar__label">{% if from_tier %}From{% else %}Tickets{% endif %}</div>
     <div class="mobile-checkout-bar__amount" id="mobile-bar-price">
       {% if from_tier %}
-        {% if from_tier.is_free %}Free{% else %}₦{{ from_tier.price|floatformat:0 }}{% endif %}
+        {% if from_tier.is_free %}Free{% else %}{{ event.currency_symbol }}{{ from_tier.price|floatformat:-2 }}{% endif %}
       {% else %}Closed{% endif %}
     </div>
   </div>
@@ -898,7 +897,7 @@ function copyToClipboard(text) {
     const finalEl = document.getElementById('checkout-final');
     if (finalEl && mobilePrice) {
       const txt = finalEl.textContent.trim();
-      if (txt !== '₦0') mobilePrice.textContent = txt;
+      if (!/^\D0$/.test(txt)) mobilePrice.textContent = txt;
     }
   });
   const finalEl = document.getElementById('checkout-final');

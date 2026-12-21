@@ -40,21 +40,23 @@ class HostProfileAdmin(admin.ModelAdmin):
     ]
     actions = ["retry_paystack_subaccount"]
 
-    @admin.action(description="🏦 Create / retry Paystack subaccount (shows Paystack's answer)")
+    @admin.action(description="🏦 Create / retry payout subaccount (shows the gateway's answer)")
     def retry_paystack_subaccount(self, request, queryset):
         from django.contrib import messages
         from payments.tasks import create_host_subaccounts
         for profile in queryset.select_related("user"):
-            if profile.paystack_subaccount_code:
-                self.message_user(request, f"{profile.user.email}: already has {profile.paystack_subaccount_code}.")
+            existing = profile.paystack_subaccount_code or profile.flutterwave_subaccount_id
+            if existing:
+                self.message_user(request, f"{profile.user.email}: already has {existing}.")
                 continue
             outcome = create_host_subaccounts(profile.id) or {}
             if outcome.get("ok"):
                 profile.refresh_from_db()
                 self.message_user(request, f"{profile.user.email}: subaccount created "
-                                           f"({profile.paystack_subaccount_code}). Paid tickets enabled.")
+                                           f"({profile.paystack_subaccount_code or profile.flutterwave_subaccount_id}). "
+                                           f"Paid tickets enabled.")
             else:
-                self.message_user(request, f"{profile.user.email}: Paystack said — "
+                self.message_user(request, f"{profile.user.email}: gateway said — "
                                            f"{outcome.get('error') or 'missing bank details'}", level=messages.ERROR)
 
 

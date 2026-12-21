@@ -41,6 +41,28 @@
     </div>
 
     <div class="form-group">
+      <label class="form-label" for="payout-country">Country you live in *</label>
+      <select class="form-select" id="payout-country"><option value="NG">Nigeria</option></select>
+      <p class="text-muted" id="payout-note" style="font-size:.8rem;margin-top:6px"></p>
+    </div>
+
+    <div id="stripe-box" hidden>
+      <p class="text-muted" style="font-size:.875rem;line-height:1.6;margin-bottom:14px">
+        Hosts in your country are paid through <strong>Stripe</strong>. You'll add your bank and ID on Stripe's secure
+        page, then come straight back here.
+      </p>
+      <button class="btn btn--gold btn--full" id="stripe-connect" type="button">Connect with Stripe</button>
+    </div>
+
+    <div id="na-box" hidden>
+      <p class="text-muted" style="font-size:.875rem;line-height:1.6">
+        Paid ticket payouts aren't available in your country yet. You can publish <strong>free events</strong> right
+        away, and we'll let you know when paid tickets open up for you.
+      </p>
+    </div>
+
+    <div id="bank-fields">
+    <div class="form-group">
       <label class="form-label" for="bank-code">Bank *</label>
       <select class="form-select" id="bank-code">
         <option value="">Select your bank…</option>
@@ -77,11 +99,12 @@
     <div class="form-group">
       <label class="form-label" for="account-number">Account Number *</label>
       <input class="form-input" id="account-number" inputmode="numeric" maxlength="10"
-             pattern="[0-9]{10}" placeholder="10-digit account number"
+             placeholder="10-digit account number"
              style="font-family:var(--font-mono);letter-spacing:.1em">
     </div>
 
     <button class="btn btn--gold btn--full" id="bs-save" type="button">Save and continue</button>
+    </div>
 
     <p class="text-muted" style="font-size:.78rem;line-height:1.6;margin-top:14px">
       Your account number is stored encrypted. We use it only to create your payout account with our
@@ -92,21 +115,10 @@
   <a href="/dashboard/host/" class="bs-skip" id="bs-skip">I'll do this later</a>
 </div>
 
+<script src="/static/js/payout.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
   Auth.requireAuth();
-  // Live bank list from Paystack, so codes are always the ones Paystack accepts.
-  try {
-    const banks = await Api.get('/auth/banks/');
-    const sel = document.getElementById('bank-code');
-    if (sel && Array.isArray(banks) && banks.length > 10) {
-      const cur = sel.value;
-      sel.innerHTML = '<option value="">Select your bank…</option>' +
-        banks.map(b => `<option value="${b.code}">${b.name.replace(/</g, '&lt;')}</option>`).join('');
-      if (cur) sel.value = cur;
-    }
-  } catch (e) { /* keep the built-in list */ }
-
   // Already set up, or not a host? Nothing to do here.
   try {
     const me = Auth.getUser();
@@ -115,39 +127,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     const hp = await Api.get('/auth/host-profile/');
-    if (hp && (hp.bank_details_verified || hp.paystack_subaccount_code)) {
+    if (hp && hp.can_sell_paid_tickets) {
       window.location.replace('/dashboard/host/');
       return;
     }
   } catch (e) { /* no profile yet is the normal case here */ }
 
+  if (await Payout.init() === 'ready') {
+    setTimeout(() => { window.location.href = '/dashboard/host/'; }, 1200);
+    return;
+  }
+
   const btn = document.getElementById('bs-save');
   btn.addEventListener('click', async () => {
-    const select = document.getElementById('bank-code');
-    const bankCode = select.value;
-    const bankName = select.options[select.selectedIndex]?.text;
-    const accountNumber = document.getElementById('account-number').value.trim();
-
-    if (!bankCode) { Toast.error('Please select your bank.'); return; }
-    if (!/^[0-9]{10}$/.test(accountNumber)) {
-      Toast.error('Account number must be exactly 10 digits.');
-      return;
-    }
-
-    if (btn.disabled) return;               // no double submits
-    btn.disabled = true;
-    btn.textContent = 'Saving…';
-
-    try {
-      await Api.post('/auth/host-profile/bank-account/', {
-        bank_name: bankName, bank_code: bankCode, account_number: accountNumber,
-      });
-      Toast.success('Saved. Verifying with your bank…');
+    if (await Payout.save(btn)) {
       setTimeout(() => { window.location.href = '/dashboard/host/?bank=submitted'; }, 1200);
-    } catch (err) {
-      Toast.error(err?.detail || 'Could not save those details. Please check and try again.');
-      btn.disabled = false;
-      btn.textContent = 'Save and continue';
     }
   });
 });

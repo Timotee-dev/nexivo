@@ -4,6 +4,30 @@
  * No external dependencies beyond the page itself.
  */
 
+/* Money in the right currency: ₦ for Nigerian events, $ for everyone else. */
+const Money = (() => {
+  const SYM = { NGN: '₦', USD: '$' };
+  let hostCur = null;
+  try { hostCur = sessionStorage.getItem('nexivo_host_currency'); } catch (_) {}
+  function fmt(n, cur = 'NGN', opts = {}) {
+    const c = (cur || 'NGN').toUpperCase();
+    const v = Number(n || 0);
+    const cents = c === 'USD' && Math.round(v * 100) % 100 !== 0;
+    const digits = opts.decimals ?? (cents ? 2 : 0);
+    return (SYM[c] || c + ' ') + Math.abs(v).toLocaleString(undefined,
+      { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, cents ? 2 : 0) });
+  }
+  // For host pages: the signed-in host's own currency (from their payout country).
+  async function loadHost() {
+    if (hostCur) return hostCur;
+    try { hostCur = (await Api.get('/auth/payout-country/')).currency || 'NGN'; } catch (_) { hostCur = 'NGN'; }
+    try { sessionStorage.setItem('nexivo_host_currency', hostCur); } catch (_) {}
+    return hostCur;
+  }
+  return { fmt, sym: c => SYM[(c || 'NGN').toUpperCase()] || c, loadHost,
+           host: (n, o) => fmt(n, hostCur || 'NGN', o), hostCurrency: () => hostCur || 'NGN' };
+})();
+
 /* Escape anything user-typed before it goes into innerHTML. */
 function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

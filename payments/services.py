@@ -99,10 +99,14 @@ def initialize_payment(*, booking, gateway, ip_address=None):
         logger.warning("Payment %s flagged for review (score=%s): %s", payment.id, risk_score, risk_reasons)
 
     host_profile = getattr(booking.event.host, "host_profile", None)
-    if (gateway == Payment.Gateway.PAYSTACK and booking.total_amount > 0
-            and not (host_profile and host_profile.paystack_subaccount_code)):
-        # Without a subaccount Paystack would put the whole payment in the
-        # platform's balance and the host would get nothing automatically.
+    host_account = {
+        Payment.Gateway.PAYSTACK: getattr(host_profile, "paystack_subaccount_code", None),
+        Payment.Gateway.FLUTTERWAVE: getattr(host_profile, "flutterwave_subaccount_id", None),
+        Payment.Gateway.STRIPE: getattr(host_profile, "stripe_connect_account_id", None),
+    }.get(gateway)
+    if booking.total_amount > 0 and not host_account:
+        # Without the host's account on this gateway the whole payment would
+        # land in the platform's balance and the host would get nothing.
         raise ValueError("This event can't take payments yet — the organiser's payout "
                          "account isn't set up. Please try again later.")
     client = get_gateway_client(gateway)
@@ -122,15 +126,21 @@ def initialize_payment(*, booking, gateway, ip_address=None):
         init_kwargs["commission_amount"] = commission_amount
     elif gateway == Payment.Gateway.FLUTTERWAVE and host_profile and host_profile.flutterwave_subaccount_id:
         init_kwargs["subaccount_id"] = host_profile.flutterwave_subaccount_id
-        init_kwargs["host_amount"] = host_amount
+        # Flutterwave charges its fee to the platform's share, so the host gets
+        # the total minus our commission minus the processing fee the buyer paid.
+        init_kwargs["host_amount"] = host_amount - (booking.processing_fee or 0)
     elif gateway == Payment.Gateway.STRIPE and host_profile and host_profile.stripe_connect_account_id:
         init_kwargs["connected_account_id"] = host_profile.stripe_connect_account_id
-        init_kwargs["commission_amount"] = commission_amount
+        # Stripe bills its card fee to the platform on destination charges, so
+        # the platform's cut = our commission + the fee the buyer paid for it.
+        init_kwargs["commission_amount"] = commission_amount + (booking.processing_fee or 0)
 
     result = client.initialize_transaction(**init_kwargs)
 
     payment.checkout_url = result.get("checkout_url")
     payment.authorization_data = {"init_response_summary": str(result.get("raw"))[:2000]}
+    if result.get("session_id"):
+        payment.authorization_data["session_id"] = result["session_id"]
     payment.status = Payment.Status.PENDING
     payment.save(update_fields=["checkout_url", "authorization_data", "status"])
 

@@ -146,10 +146,10 @@ class HostProfileSerializer(serializers.ModelSerializer):
             "bank_name", "account_number",
             "account_name", "bank_details_verified", "can_sell_paid_tickets",
             "total_events_created", "total_tickets_sold", "total_revenue",
-            "average_rating", "created_at",
+            "average_rating", "created_at", "country_code",
         ]
         read_only_fields = [
-            "id", "user",
+            "id", "user", "country_code",
             "bank_details_verified", "can_sell_paid_tickets",
             "total_events_created", "total_tickets_sold", "total_revenue",
             "average_rating", "created_at",
@@ -158,5 +158,5 @@ class HostProfileSerializer(serializers.ModelSerializer):
 
 class BankAccountSerializer(serializers.Serializer):
     bank_name = serializers.CharField(max_length=100)
-    bank_code = serializers.CharField(max_length=10)
+    bank_code = serializers.CharField(max_length=20)
     account_number = serializers.CharField(max_length=20)

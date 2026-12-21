@@ -753,7 +753,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderCard(e, wide) {
     const isFree = e.min_price == null || parseFloat(e.min_price) === 0;
-    const price  = isFree ? 'Free' : `From ₦${Number(e.min_price).toLocaleString()}`;
+    const price  = isFree ? 'Free' : `From ${Money.fmt(e.min_price, e.currency)}`;
     const dt     = fmtDate(e.start_datetime);
     const img    = e.banner_image || '';
     const cat    = e.category_name || e.event_type || '';

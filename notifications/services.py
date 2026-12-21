@@ -15,6 +15,11 @@ from notifications.models import Notification, NotificationPreference
 logger = logging.getLogger("nexivo")
 
 
+
+def _sym(currency):
+    from core.regions import CURRENCY_SYMBOLS
+    return CURRENCY_SYMBOLS.get((currency or "NGN").upper(), currency or "")
+
 def _get_preference(user):
     pref, _ = NotificationPreference.objects.get_or_create(user=user)
     return pref
@@ -78,6 +83,7 @@ def notify_booking_confirmed(booking):
         "booking_reference": booking.booking_reference,
         "ticket_count": booking.ticket_count,
         "total_amount": f"{booking.display_total:,.2f}",
+        "currency_symbol": _sym(booking.currency),
         # Complimentary tickets show their tier price as "Ticket Price"
         # (never "Total Paid") so they look like any other ticket.
         "amount_label": "Ticket Price" if booking.is_complimentary else "Total Paid",
@@ -201,6 +207,7 @@ def notify_payment_failed(booking):
         "event_title": booking.event.title,
         "booking_reference": booking.booking_reference,
         "amount": f"{booking.total_amount:,.2f}",
+        "currency_symbol": _sym(booking.currency),
         "gateway": "your selected gateway",
     }
     _dispatch(
@@ -221,6 +228,7 @@ def notify_refund_update(refund):
         "event_title": booking.event.title,
         "booking_reference": booking.booking_reference,
         "refund_amount": f"{refund.amount:,.2f}",
+        "currency_symbol": _sym(refund.payment.currency),
         "refund_status": refund.status,
         "rejection_reason": refund.rejection_reason or "",
     }
@@ -373,7 +381,7 @@ def notify_host_event_results(event, *, tickets_sold, gross, checked_in, views):
         body=(
             f"{event.title} results\n\n"
             f"Tickets sold: {tickets_sold}\n"
-            f"Ticket sales: NGN {gross:,.2f}\n"
+            f"Ticket sales: {event.currency} {gross:,.2f}\n"
             f"Checked in at the door: {checked_in}\n"
             f"Page views: {views}\n"
         ),
@@ -382,6 +390,7 @@ def notify_host_event_results(event, *, tickets_sold, gross, checked_in, views):
             "event_title": event.title,
             "tickets_sold": tickets_sold,
             "gross": f"{gross:,.2f}",
+            "currency_symbol": _sym(event.currency),
             "checked_in": checked_in,
             "views": views,
             "conversion": conversion,
@@ -390,7 +399,7 @@ def notify_host_event_results(event, *, tickets_sold, gross, checked_in, views):
             "frontend_url": settings.FRONTEND_URL,
         },
         whatsapp_message=(
-            f"{event.title}: {tickets_sold} tickets sold, NGN {gross:,.2f} in "
+            f"{event.title}: {tickets_sold} tickets sold, {event.currency} {gross:,.2f} in "
             f"sales, {checked_in} checked in. Set up your next one on Nexivo."
         ),
     )

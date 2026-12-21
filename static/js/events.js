@@ -73,7 +73,7 @@ const EventBrowse = (() => {
 
   function renderEventCard(event) {
     const isFree = event.min_price == null || parseFloat(event.min_price) === 0;
-    const priceText = isFree ? 'Free' : `₦${Number(event.min_price).toLocaleString()}`;
+    const priceText = isFree ? 'Free' : Money.fmt(event.min_price, event.currency);
     const priceLabel = isFree ? '' : '<span class="ev-card__price-sub"> / ticket</span>';
     const d = new Date(event.start_datetime);
     const day = d.getDate();
@@ -264,7 +264,7 @@ const EventDetail = (() => {
     const subtotalEl = document.getElementById('checkout-subtotal');
     const finalEl   = document.getElementById('checkout-final');
     const btnEl     = document.getElementById('checkout-btn');
-    const formatted = `₦${subtotal.toLocaleString()}`;
+    const formatted = Money.fmt(subtotal, document.getElementById('event-currency')?.value);
     if (subtotalEl) subtotalEl.textContent = formatted;
     if (finalEl)    finalEl.textContent    = formatted;
     if (btnEl) btnEl.disabled = Object.values(selections).every(s => s.qty === 0);
@@ -417,6 +417,13 @@ const EventDetail = (() => {
       const data = await Api.post('/bookings/checkout/', payload);
       if (data.payment?.checkout_url) {
         window.location.href = data.payment.checkout_url;
+      } else if (data.free && !Auth.isLoggedIn()) {
+        // Guests can't open the tickets page; their ticket is in their email.
+        const to = data.booking?.customer_email || 'your email';
+        const note = `You're in! Your free ticket has been sent to ${to}.`;
+        Toast.success(note);
+        if (errEl) { errEl.textContent = note; errEl.style.color = 'var(--success, #16a34a)'; errEl.style.display = ''; }
+        if (guestBtn) { guestBtn.textContent = 'Done ✓'; }
       } else {
         Toast.success('Booking confirmed!');
         setTimeout(() => window.location.href = '/dashboard/tickets/', 1500);
@@ -486,9 +493,10 @@ const EventDetail = (() => {
       const subtotalStr = document.getElementById('checkout-subtotal')?.textContent.replace(/[^\d.]/g,'') || '0';
       try {
         const data = await Api.post('/coupons/validate/', { code, event_id: eventId, subtotal: parseFloat(subtotalStr) });
-        Toast.success(`Coupon applied! You save ₦${Number(data.discount_amount).toLocaleString()}`);
-        document.getElementById('coupon-discount').textContent = `-₦${Number(data.discount_amount).toLocaleString()}`;
-        document.getElementById('checkout-final').textContent = `₦${Number(data.discounted_subtotal).toLocaleString()}`;
+        const cur = document.getElementById('event-currency')?.value;
+        Toast.success(`Coupon applied! You save ${Money.fmt(data.discount_amount, cur)}`);
+        document.getElementById('coupon-discount').textContent = `-${Money.fmt(data.discount_amount, cur)}`;
+        document.getElementById('checkout-final').textContent = Money.fmt(data.discounted_subtotal, cur);
       } catch (err) {
         Toast.error(errorMessage(err) || 'Invalid coupon code');
       }

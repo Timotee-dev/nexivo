@@ -14,6 +14,8 @@ from accounts.views import (
     RegisterView,
     SubmitBankAccountView,
     BankListView,
+    PayoutCountryView,
+    StripeOnboardView,
 )
 
 app_name = "accounts"
@@ -32,6 +34,8 @@ urlpatterns = [
     path("host-profile/",        HostProfileView.as_view(),   name="host_profile"),
     path("host-profile/bank-account/", SubmitBankAccountView.as_view(), name="bank_account"),
     path("banks/", BankListView.as_view(), name="bank_list"),
+    path("payout-country/", PayoutCountryView.as_view(), name="payout_country"),
+    path("stripe/onboard/", StripeOnboardView.as_view(), name="stripe_onboard"),
     # Security
     path("captcha-verify/",      CaptchaVerifyView.as_view(), name="captcha_verify"),
     # OAuth

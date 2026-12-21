@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td style="font-size:.875rem">${escHtml(b.event?.title || '—')}</td>
           <td style="font-size:.875rem">${b.items?.map(i => i.ticket_type_name).join(', ') || '—'}</td>
           <td>${b.ticket_count}</td>
-          <td>₦${Number(b.total_amount).toLocaleString()}</td>
+          <td>${Money.fmt(b.total_amount, b.currency)}</td>
           <td><span class="badge badge--${b.status === 'confirmed' ? 'green' : b.status === 'cancelled' ? 'red' : 'grey'}">${b.status}</span></td>
           <td style="font-size:.8125rem">${b.confirmed_at ? new Date(b.confirmed_at).toLocaleDateString() : '—'}</td>
         </tr>`).join('');

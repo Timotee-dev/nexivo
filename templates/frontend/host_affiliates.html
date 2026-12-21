@@ -85,6 +85,7 @@ const EVENT_SLUG = '{{ event_slug }}';
 let currentLink = '';
 
 document.addEventListener('DOMContentLoaded', async () => {
+  await Money.loadHost();
   // Wait for nexivo.js to initialize
   setTimeout(async () => {
     const token = localStorage.getItem('nexivo_access');
@@ -127,11 +128,11 @@ async function loadAffiliates() {
           <div class="grid-2" style="gap:8px;margin-bottom:12px">
             <div style="background:var(--surface-2);border-radius:8px;padding:10px;text-align:center">
               <div class="text-muted" style="font-size:.75rem;margin-bottom:2px">Total Earned</div>
-              <div style="font-weight:700;color:var(--success)">₦${Number(a.total_earned).toLocaleString()}</div>
+              <div style="font-weight:700;color:var(--success)">${Money.host(a.total_earned)}</div>
             </div>
             <div style="background:var(--surface-2);border-radius:8px;padding:10px;text-align:center">
               <div class="text-muted" style="font-size:.75rem;margin-bottom:2px">Balance</div>
-              <div style="font-weight:700">₦${Number(a.wallet_balance).toLocaleString()}</div>
+              <div style="font-weight:700">${Money.host(a.wallet_balance)}</div>
             </div>
           </div>
           <div class="flex gap-8">

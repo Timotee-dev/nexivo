@@ -78,13 +78,14 @@ async function loadHostDashboard() {
   const page = document.getElementById('host-dashboard');
   if (!page) return;
   Auth.requireAuth();
+  await Money.loadHost();
 
   try {
     const data = await Api.get('/analytics/host/');
     document.getElementById('stat-events').textContent = data.total_events;
     document.getElementById('stat-tickets').textContent = data.total_tickets_sold?.toLocaleString();
-    document.getElementById('stat-revenue').textContent = `₦${Number(data.total_revenue).toLocaleString()}`;
-    document.getElementById('stat-revenue-30d').textContent = `₦${Number(data.revenue_last_30_days).toLocaleString()}`;
+    document.getElementById('stat-revenue').textContent = `${Money.host(data.total_revenue)}`;
+    document.getElementById('stat-revenue-30d').textContent = `${Money.host(data.revenue_last_30_days)}`;
     document.getElementById('stat-rating').textContent = parseFloat(data.average_rating).toFixed(1);
 
     if (data.revenue_by_day?.length) {
@@ -97,7 +98,7 @@ async function loadHostDashboard() {
         <tr>
           <td>${escHtml(e.title)}</td>
           <td>${e.tickets_sold}</td>
-          <td>₦${Number(e.revenue).toLocaleString()}</td>
+          <td>${Money.host(e.revenue)}</td>
           <td>⭐ ${parseFloat(e.rating).toFixed(1)}</td>
           <td><a href="/events/${e.id}/analytics/" class="btn btn--ghost btn--sm">Details</a></td>
         </tr>`).join('');
@@ -428,8 +429,8 @@ async function loadPlatformDashboard() {
     const user = JSON.parse(localStorage.getItem('nexivo_user') || 'null');
     if (!user || user.role !== 'super_admin') return;
     const data = await Api.get('/analytics/platform/');
-    document.getElementById('stat-gmv').textContent = `₦${Number(data.total_gmv).toLocaleString()}`;
-    document.getElementById('stat-platform-rev').textContent = `₦${Number(data.total_platform_revenue).toLocaleString()}`;
+    document.getElementById('stat-gmv').textContent = Money.fmt(data.total_gmv, 'NGN');
+    document.getElementById('stat-platform-rev').textContent = Money.fmt(data.total_platform_revenue, 'NGN');
     document.getElementById('stat-total-users').textContent = data.total_users.toLocaleString();
     document.getElementById('stat-live-events').textContent = data.live_events;
     document.getElementById('stat-open-disputes').textContent = data.open_disputes;

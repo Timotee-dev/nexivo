@@ -25,7 +25,9 @@ class BankSetupPageTest(TestCase):
 
     def test_page_posts_to_the_existing_bank_api(self):
         html = self.client.get("/auth/setup-bank/").content.decode()
-        self.assertIn("/auth/host-profile/bank-account/", html)
+        self.assertIn("/static/js/payout.js", html)
+        self.assertIn("/auth/host-profile/bank-account/", open("static/js/payout.js").read())
+        self.assertIn('id="payout-country"', html)
 
     def test_page_offers_a_way_past_it(self):
         """A host who is only running free events must not be trapped here."""

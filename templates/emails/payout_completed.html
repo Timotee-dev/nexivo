@@ -3,7 +3,7 @@
 <h1 class="h1">💰 Payout Completed</h1>
 <p class="sub">Hi {{ host_name }}, your earnings have been transferred to your registered bank account.</p>
 <table class="detail-table">
-  <tr><td>Amount</td><td>₦{{ amount }}</td></tr>
+  <tr><td>Amount</td><td>{{ currency_symbol|default:"₦" }}{{ amount }}</td></tr>
   <tr><td>Currency</td><td>{{ currency }}</td></tr>
   <tr><td>Gateway</td><td>{{ gateway }}</td></tr>
   <tr><td>Date</td><td>{{ completed_at }}</td></tr>

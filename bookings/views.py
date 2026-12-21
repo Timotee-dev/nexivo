@@ -66,11 +66,24 @@ class CheckoutView(APIView):
         except DjangoValidationError as exc:
             raise ValidationError(exc.messages if hasattr(exc, "messages") else str(exc))
 
+        # Free (₦0 / $0) orders need no payment: confirm and email the tickets now.
+        if booking.total_amount <= 0:
+            from bookings.services import confirm_booking
+            confirm_booking(booking)
+            booking.refresh_from_db()
+            return Response({"booking": BookingSerializer(booking).data, "payment": None, "free": True},
+                            status=status.HTTP_201_CREATED)
+
+        # The host's country decides the gateway (Paystack / Flutterwave / Stripe),
+        # never the buyer: the split to the host only exists on that one.
+        from bookings.services import event_money
+        _currency, gateway = event_money(booking.event)
+
         from payments.services import initialize_payment
         try:
             payment_init = initialize_payment(
                 booking=booking,
-                gateway=data["gateway"],
+                gateway=gateway,
             )
         except ValueError as exc:
             # Payment can't start (e.g. organiser has no payout account):

@@ -147,8 +147,11 @@ class HostProfile(EncryptedFieldsMixin, models.Model):
     nin_rejection_reason = models.TextField(blank=True, null=True)
 
     # Bank account for payouts — stored encrypted at rest
+    # ISO country code: decides payout provider and event currency (core.regions).
+    country_code = models.CharField(max_length=2, default="NG")
+
     bank_name = models.CharField(max_length=100, blank=True, null=True)
-    bank_code = models.CharField(max_length=10, blank=True, null=True)
+    bank_code = models.CharField(max_length=20, blank=True, null=True)
     account_number = models.CharField(max_length=500, blank=True, null=True)
     account_name = models.CharField(max_length=255, blank=True, null=True)
     paystack_subaccount_code = models.CharField(
@@ -189,7 +192,12 @@ class HostProfile(EncryptedFieldsMixin, models.Model):
         Bank details are required because there is nowhere to send the money
         without them. Nothing else gates it.
         """
-        eligible = self.bank_details_verified
+        from core.regions import FLUTTERWAVE, PAYSTACK, STRIPE, provider_for
+        provider = provider_for(self.country_code)
+        account = {PAYSTACK: self.paystack_subaccount_code,
+                   FLUTTERWAVE: self.flutterwave_subaccount_id,
+                   STRIPE: self.stripe_connect_account_id}.get(provider)
+        eligible = bool(self.bank_details_verified and account)
         if eligible != self.can_sell_paid_tickets:
             self.can_sell_paid_tickets = eligible
             self.save(update_fields=["can_sell_paid_tickets"])

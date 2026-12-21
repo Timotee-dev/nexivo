@@ -26,16 +26,42 @@ PAYSTACK_FIXED = Decimal("100")
 PAYSTACK_CAP = Decimal("2000")
 
 
-def calculate_processing_fee(subtotal: Decimal) -> Decimal:
+# USD gateways (international cards). Set slightly above the gateways'
+# headline rates so foreign-card and conversion surcharges are covered and
+# the platform never pays a buyer's card fee out of its 5%.
+FLUTTERWAVE_USD_PERCENT = Decimal("3.8")
+STRIPE_USD_PERCENT = Decimal("4.4")
+STRIPE_USD_FIXED = Decimal("0.30")
+
+
+def calculate_processing_fee(subtotal: Decimal, currency: str = "NGN", provider: str = "paystack") -> Decimal:
     """
-    Total fee added to customer's bill:
-    - Paystack fee: 1.5% + ₦100 (capped at ₦2000)
+    Card-processing fee added to the customer's bill:
+    - Naira (Paystack): 1.5% + ₦100, capped at ₦2,000
+    - USD via Flutterwave: 3.8%
+    - USD via Stripe: 4.4% + $0.30
     Nexivo's 5% commission is taken from the organizer's payout — not charged to the customer.
     """
+    if subtotal <= 0:
+        return Decimal("0.00")
+    if currency == "USD":
+        if provider == "stripe":
+            fee = subtotal * STRIPE_USD_PERCENT / Decimal("100") + STRIPE_USD_FIXED
+        else:
+            fee = subtotal * FLUTTERWAVE_USD_PERCENT / Decimal("100")
+        return fee.quantize(Decimal("0.01"))
     paystack_fee = (subtotal * PAYSTACK_PERCENT / Decimal("100")) + PAYSTACK_FIXED
     paystack_fee = min(paystack_fee, PAYSTACK_CAP)
 
     return paystack_fee.quantize(Decimal("0.01"))
+
+
+def event_money(event):
+    """(currency, payout provider) for an event, from its host's country."""
+    from core.regions import currency_for, provider_for
+    profile = getattr(event.host, "host_profile", None)
+    country = getattr(profile, "country_code", "NG") or "NG"
+    return currency_for(country), (provider_for(country) or "paystack")
 
 
 def apply_coupon(coupon, subtotal: Decimal) -> Decimal:
@@ -180,7 +206,8 @@ def _create_booking_atomic(*, customer, event_id, items, coupon_code=None, affil
         discount_amount = apply_coupon(coupon, subtotal)
 
     discounted_subtotal = subtotal - discount_amount
-    processing_fee = calculate_processing_fee(discounted_subtotal)
+    currency, provider = event_money(event)
+    processing_fee = calculate_processing_fee(discounted_subtotal, currency, provider)
     total_amount = discounted_subtotal + processing_fee
 
     booking = Booking.objects.create(
@@ -190,6 +217,7 @@ def _create_booking_atomic(*, customer, event_id, items, coupon_code=None, affil
         discount_amount=discount_amount,
         processing_fee=processing_fee,
         total_amount=total_amount,
+        currency=currency,
         coupon=coupon,
         reserved_until=timezone.now() + timezone.timedelta(minutes=RESERVATION_WINDOW_MINUTES),
         customer_name=f"{customer.first_name} {customer.last_name}".strip() or customer.username,

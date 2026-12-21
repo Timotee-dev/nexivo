@@ -24,6 +24,7 @@
 <script src="/static/js/dashboard.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
+  await Money.loadHost();
   Auth.requireAuth();
   const tbody = document.getElementById('refunds-tbody');
 
@@ -41,7 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <tr>
           <td>${r.requested_by || '—'}</td>
           <td style="font-size:.875rem">${r.payment}</td>
-          <td class="fw-600">₦${Number(r.amount).toLocaleString()}</td>
+          <td class="fw-600">${Money.host(r.amount)}</td>
           <td style="font-size:.875rem;max-width:200px">${r.reason}</td>
           <td style="font-size:.8125rem">${new Date(r.requested_at).toLocaleDateString()}</td>
           <td>

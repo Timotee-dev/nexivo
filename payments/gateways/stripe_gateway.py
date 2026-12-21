@@ -51,18 +51,16 @@ class StripeClient(BaseGatewayClient):
         except stripe.error.StripeError as exc:
             raise GatewayError(f"Stripe error: {exc}") from exc
 
-        return {"checkout_url": session.url, "raw": session}
+        return {"checkout_url": session.url, "session_id": session.id, "raw": session}
 
     def verify_transaction(self, *, reference):
+        # The Checkout Session id is saved on the payment when it starts, so we
+        # fetch that exact session instead of searching through all of them.
+        from payments.models import Payment
+        session_id = (Payment.objects.filter(gateway_reference=reference, gateway="stripe")
+                      .values_list("authorization_data", flat=True).first() or {}).get("session_id")
         try:
-            sessions = stripe.checkout.Session.list(limit=1)
-            # In production, store the session ID at initialization time rather
-            # than searching; kept here for interface completeness.
-            matched = None
-            for session in stripe.checkout.Session.list(limit=100).auto_paging_iter():
-                if session.client_reference_id == reference:
-                    matched = session
-                    break
+            matched = stripe.checkout.Session.retrieve(session_id) if session_id else None
         except stripe.error.StripeError as exc:
             raise GatewayError(f"Stripe verify failed: {exc}") from exc
 
@@ -70,8 +68,11 @@ class StripeClient(BaseGatewayClient):
             return {"status": "pending", "amount": Decimal("0"), "currency": "usd", "gateway_transaction_id": "", "raw": {}}
 
         status_map = {"complete": "success", "expired": "failed", "open": "pending"}
+        status = status_map.get(matched.status, "pending")
+        if status == "success" and getattr(matched, "payment_status", "paid") != "paid":
+            status = "pending"   # complete but money not captured yet
         return {
-            "status": status_map.get(matched.status, "pending"),
+            "status": status,
             "amount": Decimal(matched.amount_total or 0) / 100,
             "currency": matched.currency,
             "gateway_transaction_id": matched.payment_intent or matched.id,
@@ -82,13 +83,32 @@ class StripeClient(BaseGatewayClient):
         try:
             account = stripe.Account.create(
                 type="express",
-                country="NG",
+                country=(getattr(host_profile, "country_code", "") or "US").upper(),
                 email=host_profile.user.email,
                 capabilities={"transfers": {"requested": True}, "card_payments": {"requested": True}},
+                business_profile={"name": host_profile.business_name or None,
+                                  "product_description": "Event tickets sold on Nexivo"},
             )
         except stripe.error.StripeError as exc:
             raise GatewayError(f"Stripe Connect account creation failed: {exc}") from exc
         return {"subaccount_code": account.id, "raw": account}
+
+    def onboarding_link(self, *, account_id, refresh_url, return_url):
+        """Stripe-hosted page where the host adds their bank and ID."""
+        try:
+            link = stripe.AccountLink.create(account=account_id, refresh_url=refresh_url,
+                                             return_url=return_url, type="account_onboarding")
+        except stripe.error.StripeError as exc:
+            raise GatewayError(f"Stripe onboarding link failed: {exc}") from exc
+        return link.url
+
+    def account_ready(self, *, account_id):
+        """True once Stripe lets this host take card payments and receive payouts."""
+        try:
+            acct = stripe.Account.retrieve(account_id)
+        except stripe.error.StripeError as exc:
+            raise GatewayError(f"Stripe account check failed: {exc}") from exc
+        return bool(acct.charges_enabled and acct.payouts_enabled)
 
     def initiate_refund(self, *, gateway_transaction_id, amount):
         try:

@@ -13,6 +13,10 @@ def credit_marketer_commission(booking, nexivo_cut: Decimal):
     Credits 10% of Nexivo's cut to the marketer who referred this event.
     Call this from payments/services.py after confirm_booking().
     """
+    # Wallets and withdrawals are in Naira (Paystack transfers), so dollar
+    # sales from hosts abroad don't earn wallet commission yet.
+    if (getattr(booking, "currency", "NGN") or "NGN") != "NGN":
+        return
     try:
         from marketers.models import Marketer, MarketerCommission
 

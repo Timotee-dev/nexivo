@@ -4,7 +4,7 @@
 <p class="sub">Hi {{ customer_name }}, here's an update on your refund request for <strong>{{ event_title }}</strong>.</p>
 <table class="detail-table">
   <tr><td>Booking Ref</td><td>{{ booking_reference }}</td></tr>
-  <tr><td>Refund Amount</td><td>₦{{ refund_amount }}</td></tr>
+  <tr><td>Refund Amount</td><td>{{ currency_symbol|default:"₦" }}{{ refund_amount }}</td></tr>
   <tr><td>Status</td><td>{{ refund_status }}</td></tr>
   {% if rejection_reason %}<tr><td>Reason</td><td>{{ rejection_reason }}</td></tr>{% endif %}
 </table>

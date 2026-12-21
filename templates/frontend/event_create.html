@@ -246,6 +246,7 @@ let bannerFile = null;
 
 // ── Init ──────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
+  Money.loadHost().then(c => document.querySelectorAll('.host-cur').forEach(el => el.textContent = Money.sym(c)));
   Auth.requireAuth();
 
   // Load categories
@@ -299,7 +300,7 @@ function addTicket() {
         <input class="form-input" id="tt-name-${id}" placeholder="VIP, Regular, Free…">
       </div>
       <div class="form-group" style="margin:0">
-        <label class="form-label">Price (₦)</label>
+        <label class="form-label">Price (<span class="host-cur">₦</span>)</label>
         <input class="form-input" type="number" min="0" step="0.01" value="0" id="tt-price-${id}">
       </div>
     </div>
@@ -486,7 +487,7 @@ function buildReview() {
     : `${document.getElementById('f-venue').value}, ${document.getElementById('f-city').value}`;
 
   const ticketRows = getTicketData().map(t =>
-    `<tr><td style="padding:6px 0">${escHtml(t.name)}</td><td>₦${t.price.toLocaleString()}</td><td>${t.quantity_total} tickets</td></tr>`
+    `<tr><td style="padding:6px 0">${escHtml(t.name)}</td><td>${Money.host(t.price)}</td><td>${t.quantity_total} tickets</td></tr>`
   ).join('');
 
   // Sponsors are optional, so the row only appears when there are some.

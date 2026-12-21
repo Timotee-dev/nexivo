@@ -13,6 +13,10 @@ def credit_affiliate_commission(booking, affiliate_code: str):
     Credits commission to the event affiliate who referred this booking.
     Commission comes from the HOST's cut — not from Nexivo's cut.
     """
+    # Wallets and withdrawals are in Naira (Paystack transfers), so dollar
+    # sales from hosts abroad don't earn wallet commission yet.
+    if (getattr(booking, "currency", "NGN") or "NGN") != "NGN":
+        return
     try:
         from affiliates.models import EventAffiliate, AffiliateCommission
 

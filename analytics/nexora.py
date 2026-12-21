@@ -60,7 +60,11 @@ def nexora_dashboard(days=30):
              if days == 1 else now - timedelta(days=days))
     today = timezone.localdate()
 
-    paid = Payment.objects.filter(status=Payment.Status.SUCCESSFUL)
+    paid_all = Payment.objects.filter(status=Payment.Status.SUCCESSFUL)
+    # Naira and dollars are never added together: every ₦ figure on the page
+    # is Naira-only, and dollar sales get their own block.
+    paid = paid_all.filter(currency="NGN")
+    paid_usd = paid_all.filter(currency="USD")
     paid_period = paid.filter(paid_at__gte=since)
     real_bookings = Booking.objects.filter(status=Booking.Status.CONFIRMED, is_complimentary=False)
     comp_bookings = Booking.objects.filter(status=Booking.Status.CONFIRMED, is_complimentary=True)
@@ -79,6 +83,7 @@ def nexora_dashboard(days=30):
                 "host_share": round(_money(a["host"]) - fees, 2), "payments": a["n"]}
 
     all_time, period = totals(paid), totals(paid_period)
+    usd = {"all_time": totals(paid_usd), "period": totals(paid_usd.filter(paid_at__gte=since))}
     ad_rev_all = _money(ads_paid.aggregate(t=Sum("amount"))["t"])
     ad_rev_period = _money(ads_paid.filter(paid_at__gte=since).aggregate(t=Sum("amount"))["t"])
     marketer_paid_out = _money(MarketerCommission.objects.aggregate(t=Sum("commission_amount"))["t"])
@@ -292,6 +297,7 @@ def nexora_dashboard(days=30):
         },
         "today": today_block,
         "range": range_block,
+        "usd": usd,
         "tickets": {
             "sold": int(sold_items.aggregate(t=Sum("quantity"))["t"] or 0),
             "sold_period": int(sold_items.filter(booking__confirmed_at__gte=since)

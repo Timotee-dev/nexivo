@@ -65,7 +65,7 @@ class EventListView(generics.ListAPIView):
     ordering = ["start_datetime"]
 
     def get_queryset(self):
-        qs = Event.objects.select_related("host", "category").prefetch_related("ticket_types")
+        qs = Event.objects.select_related("host", "host__host_profile", "category").prefetch_related("ticket_types")
 
         user = self.request.user
         if user.is_authenticated and user.is_super_admin and self.request.query_params.get("status"):
@@ -86,7 +86,7 @@ class TrendingEventsView(generics.ListAPIView):
     def get_queryset(self):
         return (
             Event.objects.filter(status=Event.Status.PUBLISHED, end_datetime__gte=timezone.now())
-            .select_related("host", "category")
+            .select_related("host", "host__host_profile", "category")
             .prefetch_related("ticket_types")
             .order_by("-tickets_sold_count", "-view_count")[:20]
         )
@@ -105,7 +105,7 @@ class UpcomingEventsView(generics.ListAPIView):
     def get_queryset(self):
         return (
             Event.objects.filter(status=Event.Status.UPCOMING, end_datetime__gte=timezone.now())
-            .select_related("host", "category")
+            .select_related("host", "host__host_profile", "category")
             .prefetch_related("ticket_types")
             .order_by("start_datetime")
         )
@@ -131,7 +131,7 @@ class PastEventsView(generics.ListAPIView):
                 status__in=[Event.Status.PUBLISHED, Event.Status.COMPLETED],
                 end_datetime__lt=timezone.now(),
             )
-            .select_related("host", "category")
+            .select_related("host", "host__host_profile", "category")
             .prefetch_related("ticket_types")
             .order_by("-start_datetime")
         )
@@ -150,7 +150,7 @@ class FeaturedEventsView(generics.ListAPIView):
                 status=Event.Status.PUBLISHED, is_featured=True,
             )
             .filter(Q(featured_until__isnull=True) | Q(featured_until__gte=now))
-            .select_related("host", "category")
+            .select_related("host", "host__host_profile", "category")
             .prefetch_related("ticket_types")
             .order_by("-created_at")
         )
@@ -182,7 +182,7 @@ class NearbyEventsView(APIView):
             status=Event.Status.PUBLISHED,
             end_datetime__gte=timezone.now(),
             event_type__in=[Event.EventType.PHYSICAL, Event.EventType.HYBRID],
-        ).select_related("host", "category").prefetch_related("ticket_types")
+        ).select_related("host", "host__host_profile", "category").prefetch_related("ticket_types")
 
         try:
             ranked = nearby_event_ids(base_qs, lat, lng, radius_km)
@@ -217,7 +217,7 @@ class RecommendedEventsView(generics.ListAPIView):
     def get_queryset(self):
         base = (
             Event.objects.filter(status=Event.Status.PUBLISHED, end_datetime__gte=timezone.now())
-            .select_related("host", "category")
+            .select_related("host", "host__host_profile", "category")
             .prefetch_related("ticket_types")
         )
 
@@ -251,7 +251,7 @@ class EventDetailView(generics.RetrieveUpdateDestroyAPIView):
     /api/v1/events/<slug>/
     """
 
-    queryset = Event.objects.select_related("host", "category").prefetch_related(
+    queryset = Event.objects.select_related("host", "host__host_profile", "category").prefetch_related(
         "ticket_types", "gallery_images"
     )
     lookup_field = "slug"

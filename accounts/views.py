@@ -168,37 +168,166 @@ class SubmitBankAccountView(APIView):
         profile.bank_details_verified = False
         profile.save()
 
-        from django.conf import settings as dj_settings
+        from core.regions import STRIPE, payout_options
         from payments.tasks import create_host_subaccounts
+        opts = payout_options(profile.country_code)
+        if opts["provider"] == STRIPE:
+            return Response({"detail": "Hosts in your country connect payouts with Stripe instead. "
+                                       "Use 'Connect with Stripe'."}, status=400)
         outcome = create_host_subaccounts(profile.id) or {}
 
-        # Tell the host straight away if Paystack rejected the details, instead
-        # of "verification in progress" while nothing is actually happening.
-        if getattr(dj_settings, "PAYSTACK_SECRET_KEY", "") and not outcome.get("ok"):
-            return Response({"detail": f"Paystack could not verify this account: "
-                                       f"{outcome.get('error') or 'please check the bank and account number.'}"},
+        # Tell the host straight away if the gateway rejected the details,
+        # instead of "verification in progress" while nothing is happening.
+        if opts["enabled"] and not outcome.get("ok"):
+            return Response({"detail": f"{(opts['provider'] or 'The gateway').title()} could not verify "
+                                       f"this account: {outcome.get('error') or 'please check the bank and account number.'}"},
                             status=400)
+        if not opts["enabled"]:
+            return Response({"detail": "Bank details saved. Paid tickets for your country will switch on "
+                                       "soon; you can run free events now."}, status=202)
 
         return Response({"detail": "Bank account verified. You can now sell paid tickets."}, status=202)
 
 
 class BankListView(APIView):
-    """GET /api/v1/auth/banks/ — Nigerian banks exactly as Paystack names and codes them."""
+    """
+    GET /api/v1/auth/banks/[?country=GH] — banks exactly as the payout gateway
+    names and codes them: Paystack for Nigeria, Flutterwave elsewhere in Africa.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         from django.core.cache import cache
-        banks = cache.get("paystack_banks_ng")
+        from core.regions import FLUTTERWAVE, normalise_country, provider_for
+        country = normalise_country(request.query_params.get("country") or "NG")
+        key = f"banks_{country}"
+        banks = cache.get(key)
         if not banks:
             try:
-                from payments.gateways.paystack import PaystackClient
-                banks = PaystackClient().list_banks()
+                if country == "NG":
+                    from payments.gateways.paystack import PaystackClient
+                    banks = PaystackClient().list_banks()
+                elif provider_for(country) == FLUTTERWAVE:
+                    from payments.gateways.flutterwave import FlutterwaveClient
+                    banks = FlutterwaveClient().list_banks(country)
+                else:
+                    banks = []
                 if banks:
-                    cache.set("paystack_banks_ng", banks, 60 * 60 * 24)
+                    cache.set(key, banks, 60 * 60 * 24)
             except Exception:
                 banks = []
         return Response(banks)
+
+
+class PayoutCountryView(APIView):
+    """
+    GET  /api/v1/auth/payout-country/ — the host's country, how they get paid, and the country list.
+    POST /api/v1/auth/payout-country/ {"country": "GH"} — set it (before any paid sales).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from core.regions import country_list, payout_options
+        profile, _ = HostProfile.objects.get_or_create(user=request.user)
+        return Response({**payout_options(profile.country_code),
+                         "has_payout_account": profile.can_sell_paid_tickets,
+                         "countries": country_list()})
+
+    def post(self, request):
+        from bookings.models import Booking
+        from core.regions import COUNTRIES, payout_options
+        if not request.user.is_host:
+            return Response({"detail": "Only hosts can set a payout country."}, status=403)
+        code = str(request.data.get("country", "")).upper()
+        if code not in COUNTRIES:
+            return Response({"detail": "Choose a country from the list."}, status=400)
+        profile, _ = HostProfile.objects.get_or_create(user=request.user)
+        if code != profile.country_code:
+            sold = Booking.objects.filter(event__host=request.user, status=Booking.Status.CONFIRMED,
+                                          total_amount__gt=0).exists()
+            if sold:
+                return Response({"detail": "You've already sold paid tickets, so your payout country "
+                                           "can't change here. Contact Nexivo support."}, status=400)
+            profile.country_code = code
+            # A payout account belongs to one country; start fresh in the new one.
+            profile.bank_name = profile.bank_code = profile.account_number = profile.account_name = None
+            profile.paystack_subaccount_code = profile.flutterwave_subaccount_id = None
+            profile.stripe_connect_account_id = None
+            profile.bank_details_verified = False
+            profile.save()
+            profile.refresh_paid_ticket_eligibility()
+            from core.regions import currency_for
+            from events.models import TicketType
+            TicketType.objects.filter(event__host=request.user).update(currency=currency_for(code))
+            try:
+                from django.core.cache import cache
+                cache.clear()   # cached event pages show the old currency
+            except Exception:
+                pass
+        return Response({**payout_options(profile.country_code),
+                         "has_payout_account": profile.can_sell_paid_tickets})
+
+
+class StripeOnboardView(APIView):
+    """
+    POST /api/v1/auth/stripe/onboard/ — returns a Stripe page link where the host adds bank + ID.
+    GET  /api/v1/auth/stripe/onboard/ — checks Stripe; switches paid tickets on once ready.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def _profile(self, request):
+        from core.regions import STRIPE, payout_options
+        if not request.user.is_host:
+            return None, Response({"detail": "Only hosts can connect payouts."}, status=403)
+        profile, _ = HostProfile.objects.get_or_create(user=request.user)
+        opts = payout_options(profile.country_code)
+        if opts["provider"] != STRIPE:
+            return None, Response({"detail": "Stripe payouts aren't used for your country."}, status=400)
+        if not opts["enabled"]:
+            return None, Response({"detail": "Stripe payouts aren't switched on yet. You can run free events now."},
+                                  status=400)
+        return profile, None
+
+    def post(self, request):
+        from django.conf import settings as dj_settings
+        from payments.gateways.base import GatewayError
+        from payments.gateways.stripe_gateway import StripeClient
+        profile, err = self._profile(request)
+        if err:
+            return err
+        client = StripeClient()
+        try:
+            if not profile.stripe_connect_account_id:
+                profile.stripe_connect_account_id = client.create_subaccount(host_profile=profile)["subaccount_code"]
+                profile.save(update_fields=["stripe_connect_account_id"])
+            base = dj_settings.FRONTEND_URL.rstrip("/")
+            url = client.onboarding_link(account_id=profile.stripe_connect_account_id,
+                                         refresh_url=f"{base}/auth/setup-bank/?stripe=retry",
+                                         return_url=f"{base}/auth/setup-bank/?stripe=done")
+        except GatewayError as exc:
+            return Response({"detail": f"Stripe: {exc}"}, status=400)
+        return Response({"url": url})
+
+    def get(self, request):
+        from payments.gateways.base import GatewayError
+        from payments.gateways.stripe_gateway import StripeClient
+        profile, err = self._profile(request)
+        if err:
+            return err
+        if not profile.stripe_connect_account_id:
+            return Response({"ready": False})
+        try:
+            ready = StripeClient().account_ready(account_id=profile.stripe_connect_account_id)
+        except GatewayError as exc:
+            return Response({"detail": f"Stripe: {exc}"}, status=400)
+        if ready != profile.bank_details_verified:
+            profile.bank_details_verified = ready
+            profile.save(update_fields=["bank_details_verified"])
+        profile.refresh_paid_ticket_eligibility()
+        return Response({"ready": ready, "has_payout_account": profile.can_sell_paid_tickets})
 
 
 # ── CAPTCHA ────────────────────────────────────────────────────────────────

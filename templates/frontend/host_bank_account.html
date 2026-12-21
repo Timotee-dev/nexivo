@@ -16,6 +16,28 @@
 
       <div class="chart-card">
         <h2 style="font-size:1.125rem;font-weight:600;margin-bottom:20px">Update Bank Details</h2>
+    <div class="form-group">
+      <label class="form-label" for="payout-country">Country you live in *</label>
+      <select class="form-select" id="payout-country"><option value="NG">Nigeria</option></select>
+      <p class="text-muted" id="payout-note" style="font-size:.8rem;margin-top:6px"></p>
+    </div>
+
+    <div id="stripe-box" hidden>
+      <p class="text-muted" style="font-size:.875rem;line-height:1.6;margin-bottom:14px">
+        Hosts in your country are paid through <strong>Stripe</strong>. You'll add your bank and ID on Stripe's secure
+        page, then come straight back here.
+      </p>
+      <button class="btn btn--gold btn--full" id="stripe-connect" type="button">Connect with Stripe</button>
+    </div>
+
+    <div id="na-box" hidden>
+      <p class="text-muted" style="font-size:.875rem;line-height:1.6">
+        Paid ticket payouts aren't available in your country yet. You can publish <strong>free events</strong> right
+        away, and we'll let you know when paid tickets open up for you.
+      </p>
+    </div>
+
+    <div id="bank-fields">
         <div class="form-group">
           <label class="form-label">Bank *</label>
           <select class="form-select" id="bank-code">
@@ -51,46 +73,38 @@
         </div>
         <div class="form-group">
           <label class="form-label">Account Number *</label>
-          <input class="form-input" id="account-number" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit account number"
+          <input class="form-input" id="account-number" maxlength="10" placeholder="10-digit account number"
                  style="font-family:var(--font-mono);letter-spacing:.1em">
         </div>
         <div id="account-name-preview" class="hidden" style="background:var(--surface-2);border-radius:var(--radius);padding:12px 16px;margin-bottom:16px">
           <p class="text-muted" style="font-size:.8125rem">Account Name</p>
           <p class="fw-600" id="account-name-text"></p>
         </div>
-        <button class="btn btn--gold" onclick="saveBankAccount()">Save Bank Account</button>
-        <p class="text-muted mt-8" style="font-size:.8125rem;line-height:1.6">Your account details are stored encrypted. Once saved, we'll create payout accounts with Paystack, Flutterwave, and Stripe — this may take a few minutes.</p>
+        <button class="btn btn--gold" onclick="saveBankAccount(event)">Save Bank Account</button>
+        <p class="text-muted mt-8" style="font-size:.8125rem;line-height:1.6">Your account details are stored encrypted and used only to set up your payout account with our payment partner.</p>
+        </div>
       </div>
     </div>
   </main>
 </div>
 <script src="/static/js/dashboard.js"></script>
+<script src="/static/js/payout.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
   Auth.requireAuth();
-  // Live bank list from Paystack, so codes are always the ones Paystack accepts.
-  try {
-    const banks = await Api.get('/auth/banks/');
-    const sel = document.getElementById('bank-code');
-    if (sel && Array.isArray(banks) && banks.length > 10) {
-      const cur = sel.value;
-      sel.innerHTML = '<option value="">Select your bank…</option>' +
-        banks.map(b => `<option value="${b.code}">${b.name.replace(/</g, '&lt;')}</option>`).join('');
-      if (cur) sel.value = cur;
-    }
-  } catch (e) { /* keep the built-in list */ }
+  await Payout.init();
   try {
     const hp = await Api.get('/auth/host-profile/');
     const card = document.getElementById('bank-status-card');
-    if (hp.bank_details_verified) {
+    if (hp.can_sell_paid_tickets) {
       card.innerHTML = `
         <div class="flex gap-16" style="align-items:center">
           <div style="width:48px;height:48px;border-radius:50%;background:rgba(45,154,107,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0">
             <svg viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" style="width:22px;height:22px"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
           <div>
-            <p class="fw-600">${hp.bank_name || 'Bank account on file'}</p>
-            <p class="text-muted" style="font-size:.875rem">${hp.account_number ? '••••' + hp.account_number.slice(-4) : '—'} · ${hp.account_name || ''}</p>
+            <p class="fw-600">${escHtml(hp.bank_name || 'Bank account on file')}</p>
+            <p class="text-muted" style="font-size:.875rem">${hp.can_sell_paid_tickets ? 'Payouts connected' : 'Waiting for verification'} · ${escHtml(hp.account_name || '')}</p>
             <span class="badge badge--green mt-8">Verified</span>
           </div>
         </div>`;
@@ -104,27 +118,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch {}
 });
 
-async function saveBankAccount() {
-  const bankCode = document.getElementById('bank-code').value;
-  const bankName = document.getElementById('bank-code').options[document.getElementById('bank-code').selectedIndex]?.text;
-  const accountNumber = document.getElementById('account-number').value.trim();
-
-  if (!bankCode) { Toast.error('Please select your bank.'); return; }
-  if (accountNumber.length !== 10) { Toast.error('Account number must be exactly 10 digits.'); return; }
-
-  const btn = event.target;
-  btn.disabled = true; btn.textContent = 'Saving…';
-
-  try {
-    await Api.post('/auth/host-profile/bank-account/', {
-      bank_name: bankName, bank_code: bankCode, account_number: accountNumber,
-    });
-    Toast.success('Bank account saved. Verifying with payment gateways…');
-    setTimeout(() => location.reload(), 2500);
-  } catch(err) {
-    Toast.error(err?.detail || 'Failed to save bank account.');
-    btn.disabled = false; btn.textContent = 'Save Bank Account';
-  }
+async function saveBankAccount(ev) {
+  if (await Payout.save(ev.target)) setTimeout(() => location.reload(), 2000);
 }
 </script>
 {% endblock %}

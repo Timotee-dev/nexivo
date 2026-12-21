@@ -10,94 +10,71 @@ logger = logging.getLogger("nexivo")
 
 def create_host_subaccounts(host_profile_id):
     """
-    Creates Paystack subaccount for a host who has just submitted bank details.
-    Flutterwave and Stripe are skipped if their keys are not configured.
+    Creates the payout account for a host who has just submitted bank details,
+    with the provider that serves the host's country (core.regions):
+    Paystack for Nigeria, Flutterwave for other African countries.
+    Stripe hosts onboard on Stripe's own page instead (start_stripe_onboarding).
+    Returns {"ok": bool, "error": str|None}.
     """
     from accounts.models import HostProfile
+    from core.regions import FLUTTERWAVE, PAYSTACK, provider_enabled, provider_for
     from payments.gateways.base import GatewayError
-    from payments.models import Payment
 
     try:
         profile = HostProfile.objects.get(pk=host_profile_id)
     except HostProfile.DoesNotExist:
         logger.error("create_host_subaccounts: HostProfile %s not found", host_profile_id)
-        return
+        return {"ok": False, "error": "Host profile not found."}
 
     if not profile.bank_code or not profile.account_number:
         logger.warning("create_host_subaccounts: profile %s missing bank details", host_profile_id)
-        return
+        return {"ok": False, "error": "Bank details are missing."}
 
-    any_succeeded = False
-    paystack_error = None
+    provider = provider_for(profile.country_code)
+    if provider not in (PAYSTACK, FLUTTERWAVE):
+        return {"ok": False, "error": "Bank payouts aren't available for this country."}
+    if not provider_enabled(provider):
+        return {"ok": False, "error": f"Payouts via {provider.title()} aren't switched on yet."}
 
-    # Only try Paystack if key is configured
-    paystack_key = getattr(settings, 'PAYSTACK_SECRET_KEY', '')
-    if paystack_key:
-        try:
+    error = None
+    code = None
+    try:
+        if provider == PAYSTACK:
             from payments.gateways.paystack import PaystackClient
-            client = PaystackClient()
-            result = client.create_subaccount(host_profile=profile)
-            subaccount_code = result.get("subaccount_code")
-            if subaccount_code:
-                profile.paystack_subaccount_code = subaccount_code
-                any_succeeded = True
-                logger.info("Created Paystack subaccount for host_profile=%s: %s", host_profile_id, subaccount_code)
-            else:
-                paystack_error = "Paystack did not return a subaccount."
-                logger.error("Paystack subaccount creation returned no code: %s", result)
-        except GatewayError as exc:
-            paystack_error = _paystack_message(exc)
-            logger.error("Failed to create Paystack subaccount for host_profile=%s: %s", host_profile_id, exc)
-        except Exception:
-            paystack_error = "Could not reach Paystack. Please try again."
-            logger.exception("Unexpected error creating Paystack subaccount for host_profile=%s", host_profile_id)
-    else:
-        logger.warning("PAYSTACK_SECRET_KEY not set — skipping Paystack subaccount creation")
-
-    # Skip Flutterwave if key not configured
-    flutterwave_key = getattr(settings, 'FLUTTERWAVE_SECRET_KEY', '')
-    if flutterwave_key:
-        try:
+            code = PaystackClient().create_subaccount(host_profile=profile).get("subaccount_code")
+        else:
             from payments.gateways.flutterwave import FlutterwaveClient
-            client = FlutterwaveClient()
-            result = client.create_subaccount(host_profile=profile)
-            subaccount_code = result.get("subaccount_code")
-            if subaccount_code:
-                profile.flutterwave_subaccount_id = subaccount_code
-                any_succeeded = True
-        except Exception as exc:
-            logger.error("Failed to create Flutterwave subaccount: %s", exc)
+            code = FlutterwaveClient().create_subaccount(host_profile=profile).get("subaccount_code")
+        if not code:
+            error = f"{provider.title()} did not return a payout account."
+    except GatewayError as exc:
+        error = _paystack_message(exc)
+        logger.error("Failed to create %s subaccount for host_profile=%s: %s", provider, host_profile_id, exc)
+    except Exception:
+        error = f"Could not reach {provider.title()}. Please try again."
+        logger.exception("Unexpected error creating %s subaccount for host_profile=%s", provider, host_profile_id)
 
-    # Skip Stripe if key not configured
-    stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', '')
-    if stripe_key:
-        try:
-            from payments.gateways.stripe_gw import StripeClient
-            client = StripeClient()
-            result = client.create_subaccount(host_profile=profile)
-            subaccount_code = result.get("subaccount_code")
-            if subaccount_code:
-                profile.stripe_connect_account_id = subaccount_code
-                any_succeeded = True
-        except Exception as exc:
-            logger.error("Failed to create Stripe subaccount: %s", exc)
-
-    if any_succeeded:
+    if code:
+        if provider == PAYSTACK:
+            profile.paystack_subaccount_code = code
+        else:
+            profile.flutterwave_subaccount_id = code
         profile.bank_details_verified = True
-        profile.refresh_paid_ticket_eligibility()
+        logger.info("Created %s subaccount for host_profile=%s: %s", provider, host_profile_id, code)
 
     profile.save(update_fields=[
         "paystack_subaccount_code", "flutterwave_subaccount_id",
-        "stripe_connect_account_id", "bank_details_verified", "can_sell_paid_tickets",
+        "bank_details_verified",
     ])
-    return {"ok": bool(profile.paystack_subaccount_code), "error": paystack_error}
+    profile.refresh_paid_ticket_eligibility()
+    return {"ok": bool(code), "error": error}
 
 
 def _paystack_message(exc):
-    """Pull Paystack's human message out of 'Paystack error 400: {...}'."""
+    """Pull the gateway's human message out of 'Paystack error 400: {...}'."""
     import json
     text = str(exc)
     try:
         return json.loads(text[text.index("{"):]).get("message") or text
     except Exception:
-        return "Paystack rejected these bank details. Check the bank and account number."
+        return "These bank details were rejected. Check the bank and account number."
