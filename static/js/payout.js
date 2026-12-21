@@ -45,9 +45,9 @@ const Payout = (() => {
       acct.inputMode = ng ? 'numeric' : 'text';
     }
     if (note) {
-      note.textContent = p === 'paystack' ? 'Your events are priced in Naira (₦).'
-        : p ? 'Your events are priced in US dollars ($). Buyers pay by card from anywhere.'
-        : '';
+      const cur = opts.currency || 'NGN';
+      note.textContent = `Your events will be priced in your currency: ${cur} (${Money.sym(cur)}).`
+        + (p && p !== 'paystack' ? ' You are paid out in it too — no dollar account needed.' : '');
       if (p && !opts.enabled) note.textContent += ' Paid tickets for your country are switching on soon — you can run free events now.';
     }
     if (p === 'paystack' || p === 'flutterwave') await loadBanks(opts.country);

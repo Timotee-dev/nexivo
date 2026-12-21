@@ -742,7 +742,7 @@
         <div style="padding:16px 24px">
           <div class="checkout-v2__section-label" style="margin-bottom:6px">Pay with</div>
           <div class="text-muted" style="font-size:.85rem;margin-bottom:16px">
-            {% if event.currency == "NGN" %}Card, bank transfer or USSD{% else %}Card (Visa, Mastercard and more) · prices in US dollars{% endif %}
+            {% if event.currency == "NGN" %}Card, bank transfer or USSD{% else %}Card or local payment methods · prices in {{ event.currency }}{% endif %}
           </div>
           <!-- hidden radios for JS compatibility -->
           <div style="display:none">

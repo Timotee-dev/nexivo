@@ -15,6 +15,7 @@ from accounts.views import (
     SubmitBankAccountView,
     BankListView,
     PayoutCountryView,
+    CountryListView,
     StripeOnboardView,
 )
 
@@ -35,6 +36,7 @@ urlpatterns = [
     path("host-profile/bank-account/", SubmitBankAccountView.as_view(), name="bank_account"),
     path("banks/", BankListView.as_view(), name="bank_list"),
     path("payout-country/", PayoutCountryView.as_view(), name="payout_country"),
+    path("countries/", CountryListView.as_view(), name="country_list"),
     path("stripe/onboard/", StripeOnboardView.as_view(), name="stripe_onboard"),
     # Security
     path("captcha-verify/",      CaptchaVerifyView.as_view(), name="captcha_verify"),

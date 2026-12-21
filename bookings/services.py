@@ -26,30 +26,38 @@ PAYSTACK_FIXED = Decimal("100")
 PAYSTACK_CAP = Decimal("2000")
 
 
-# USD gateways (international cards). Set slightly above the gateways'
-# headline rates so foreign-card and conversion surcharges are covered and
-# the platform never pays a buyer's card fee out of its 5%.
-FLUTTERWAVE_USD_PERCENT = Decimal("3.8")
-STRIPE_USD_PERCENT = Decimal("4.4")
-STRIPE_USD_FIXED = Decimal("0.30")
+# Hosts outside Nigeria (charged in their own currency). Set slightly above the
+# gateways' headline rates so foreign-card surcharges are covered and the
+# platform never pays a buyer's card fee out of its 5%.
+FLUTTERWAVE_PERCENT = Decimal("3.8")
+STRIPE_PERCENT = Decimal("4.4")
+# Stripe's fixed per-charge fee, roughly 30 US cents, in each currency.
+STRIPE_FIXED = {
+    "USD": "0.30", "GBP": "0.20", "EUR": "0.25", "CAD": "0.30", "AUD": "0.30", "NZD": "0.30",
+    "CHF": "0.30", "SEK": "1.80", "NOK": "2.00", "DKK": "1.80", "PLN": "1.00", "CZK": "7.00",
+    "RON": "1.00", "SGD": "0.50", "HKD": "2.35", "JPY": "40", "AED": "1.00", "MXN": "3.00",
+    "BRL": "1.00", "THB": "10.00", "MYR": "1.00",
+}
 
 
 def calculate_processing_fee(subtotal: Decimal, currency: str = "NGN", provider: str = "paystack") -> Decimal:
     """
     Card-processing fee added to the customer's bill:
     - Naira (Paystack): 1.5% + ₦100, capped at ₦2,000
-    - USD via Flutterwave: 3.8%
-    - USD via Stripe: 4.4% + $0.30
+    - Flutterwave (GHS, KES, ZAR…): 3.8%
+    - Stripe (GBP, EUR, USD…): 4.4% + about 30 US cents in that currency
     Nexivo's 5% commission is taken from the organizer's payout — not charged to the customer.
     """
     if subtotal <= 0:
         return Decimal("0.00")
-    if currency == "USD":
+    if currency != "NGN":
+        from core.regions import ZERO_DECIMAL
         if provider == "stripe":
-            fee = subtotal * STRIPE_USD_PERCENT / Decimal("100") + STRIPE_USD_FIXED
+            fee = subtotal * STRIPE_PERCENT / Decimal("100") + Decimal(STRIPE_FIXED.get(currency, "0"))
         else:
-            fee = subtotal * FLUTTERWAVE_USD_PERCENT / Decimal("100")
-        return fee.quantize(Decimal("0.01"))
+            fee = subtotal * FLUTTERWAVE_PERCENT / Decimal("100")
+        step = Decimal("1") if currency in ZERO_DECIMAL else Decimal("0.01")
+        return fee.quantize(step, rounding="ROUND_UP")
     paystack_fee = (subtotal * PAYSTACK_PERCENT / Decimal("100")) + PAYSTACK_FIXED
     paystack_fee = min(paystack_fee, PAYSTACK_CAP)
 

@@ -29,6 +29,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Register form ──────────────────────────────────────────────────── */
   const registerForm = document.getElementById('register-form');
+  // Hosts pick their country: it sets their currency and how they get paid.
+  const roleSel = document.getElementById('role');
+  const countryGroup = document.getElementById('country-group');
+  if (roleSel && countryGroup) {
+    let loaded = false;
+    const sync = async () => {
+      countryGroup.hidden = roleSel.value !== 'host';
+      if (roleSel.value !== 'host' || loaded) return;
+      loaded = true;
+      try {
+        const list = await Api.get('/auth/countries/');
+        const sel = document.getElementById('country');
+        sel.innerHTML = list.map(c => `<option value="${c.code}" data-cur="${c.currency}">${escHtml(c.name)}</option>`).join('');
+        sel.value = 'NG';
+        const note = () => {
+          const cur = sel.selectedOptions[0]?.dataset.cur || 'NGN';
+          document.getElementById('country-note').textContent =
+            `Your events will be priced in ${cur} (${Money.sym(cur)}), and you'll be paid in ${cur}.`;
+        };
+        sel.addEventListener('change', note); note();
+      } catch (_) { /* Nigeria stays as the default */ }
+    };
+    roleSel.addEventListener('change', sync);
+    sync();
+  }
   if (registerForm) {
     registerForm.addEventListener('submit', async e => {
       e.preventDefault();
@@ -45,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         password_confirm: document.getElementById('password_confirm').value,
         role:             document.getElementById('role')?.value || 'customer',
       };
+      if (body.role === 'host') body.country = document.getElementById('country')?.value || 'NG';
 
       try {
         const data = await Api.post('/auth/register/', body, true);

@@ -36,13 +36,21 @@ class RegisterSerializer(serializers.ModelSerializer):
         choices=[(User.Role.CUSTOMER, "Customer"), (User.Role.HOST, "Event Host")],
         default=User.Role.CUSTOMER,
     )
+    # Hosts: the country they live in sets their currency and payout method.
+    country = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
         model = User
         fields = [
             "email", "phone_number", "first_name", "last_name",
-            "password", "password_confirm", "role",
+            "password", "password_confirm", "role", "country",
         ]
+
+    def validate_country(self, value):
+        from core.regions import COUNTRIES
+        if value and value.upper() not in COUNTRIES:
+            raise serializers.ValidationError("Choose a country from the list.")
+        return (value or "NG").upper()
 
     def validate_phone_number(self, value):
         if value and User.objects.filter(phone_number=value).exists():
@@ -57,6 +65,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         password = validated_data.pop("password")
         role = validated_data.pop("role", User.Role.CUSTOMER)
+        country = validated_data.pop("country", "NG") or "NG"
         if not validated_data.get("username"):
             base = validated_data["email"].split("@")[0]
             candidate = base
@@ -70,7 +79,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         user.save()
 
         if role == User.Role.HOST:
-            HostProfile.objects.create(user=user)
+            HostProfile.objects.create(user=user, country_code=country)
         else:
             CustomerProfile.objects.create(user=user)
 

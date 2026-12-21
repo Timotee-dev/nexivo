@@ -19,9 +19,12 @@ KEYS = dict(PAYSTACK_SECRET_KEY="sk_test_x", FLUTTERWAVE_SECRET_KEY="FLWSECK_x",
 class RegionRulesTest(TestCase):
     def test_rules(self):
         self.assertEqual((provider_for("NG"), currency_for("NG")), ("paystack", "NGN"))
-        self.assertEqual((provider_for("GH"), currency_for("GH")), ("flutterwave", "USD"))
-        self.assertEqual((provider_for("GB"), currency_for("GB")), ("stripe", "USD"))
-        self.assertEqual((provider_for("IN"), currency_for("IN")), (None, "USD"))
+        self.assertEqual((provider_for("GH"), currency_for("GH")), ("flutterwave", "GHS"))
+        self.assertEqual((provider_for("KE"), currency_for("KE")), ("flutterwave", "KES"))
+        self.assertEqual((provider_for("GB"), currency_for("GB")), ("stripe", "GBP"))
+        self.assertEqual((provider_for("DE"), currency_for("DE")), ("stripe", "EUR"))
+        self.assertEqual((provider_for("US"), currency_for("US")), ("stripe", "USD"))
+        self.assertEqual((provider_for("IN"), currency_for("IN")), (None, "INR"))
         self.assertEqual(provider_for("Nigeria"), "paystack")
 
     @override_settings(FLUTTERWAVE_SECRET_KEY="", STRIPE_SECRET_KEY="")
@@ -64,19 +67,19 @@ class GlobalHostTest(TestCase):
         self.assertEqual(b.processing_fee, Decimal("100.60"))          # 1.5% of ₦40 + ₦100
         self.assertEqual(m.call_args.kwargs["subaccount_code"], "ACCT_ng")
 
-    def test_ghana_host_paid_in_usd_via_flutterwave(self):
+    def test_ghana_host_paid_in_cedis_via_flutterwave(self):
         host, cust, event, tt = self._host_in("GH", flutterwave="RS_gh")
-        self.assertEqual((event.currency, tt.currency), ("USD", "USD"))
+        self.assertEqual((event.currency, tt.currency), ("GHS", "GHS"))
         with patch("payments.gateways.flutterwave.FlutterwaveClient.initialize_transaction",
                    return_value={"checkout_url": "https://flw/x", "raw": {}}) as m:
             r = self._checkout(cust, event, tt)
         self.assertEqual(r.status_code, 201, r.content)
         b = Booking.objects.get()
         p = Payment.objects.get()
-        self.assertEqual((b.currency, p.gateway, p.currency), ("USD", "flutterwave", "USD"))
-        self.assertEqual(b.processing_fee, Decimal("1.52"))            # 3.8% of $40
+        self.assertEqual((b.currency, p.gateway, p.currency), ("GHS", "flutterwave", "GHS"))
+        self.assertEqual(b.processing_fee, Decimal("1.52"))            # 3.8% of GH₵40
         kw = m.call_args.kwargs
-        self.assertEqual(kw["currency"], "USD")
+        self.assertEqual(kw["currency"], "GHS")
         self.assertEqual(kw["subaccount_id"], "RS_gh")
         # host gets total − our 5% − the processing fee
         self.assertEqual(kw["host_amount"], p.host_payout_amount - b.processing_fee)
@@ -89,7 +92,8 @@ class GlobalHostTest(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         p = Payment.objects.get()
         b = p.booking
-        self.assertEqual((p.gateway, p.currency), ("stripe", "USD"))
+        self.assertEqual((p.gateway, p.currency), ("stripe", "GBP"))
+        self.assertEqual(b.processing_fee, Decimal("1.96"))            # 4.4% of £40 + £0.20
         self.assertEqual(p.authorization_data["session_id"], "cs_123")
         pi = m.call_args.kwargs["payment_intent_data"]
         self.assertEqual(pi["transfer_data"]["destination"], "acct_uk")
@@ -97,7 +101,7 @@ class GlobalHostTest(TestCase):
                          int((p.platform_commission_amount + b.processing_fee) * 100))
         # verification fetches that exact session
         done = MagicMock(status="complete", payment_status="paid", amount_total=int(p.amount * 100),
-                         currency="usd", payment_intent="pi_1", id="cs_123")
+                         currency="gbp", payment_intent="pi_1", id="cs_123")
         with patch("stripe.checkout.Session.retrieve", return_value=done) as rm:
             from payments.services import verify_and_finalize_payment
             verify_and_finalize_payment(p)
@@ -122,12 +126,17 @@ class GlobalHostTest(TestCase):
                          (Booking.Status.CONFIRMED, Decimal("0"), Decimal("0")))
         self.assertFalse(Payment.objects.exists())
 
-    def test_event_page_shows_dollars(self):
+    def test_japan_yen_has_no_cents_at_stripe(self):
+        from payments.gateways.stripe_gateway import _minor
+        self.assertEqual(_minor(Decimal("3000"), "JPY"), 3000)
+        self.assertEqual(_minor(Decimal("12.50"), "GBP"), 1250)
+
+    def test_event_page_shows_local_currency(self):
         host, cust, event, tt = self._host_in("GH", flutterwave="RS_gh")
         event.status = "published"; event.save()
         html = self.client.get(f"/events/{event.slug}/").content.decode()
-        self.assertIn('id="event-currency" value="USD"', html)
-        self.assertIn("$20", html)
+        self.assertIn('id="event-currency" value="GHS"', html)
+        self.assertIn("GH₵20", html)
 
 
 @override_settings(**KEYS)
@@ -144,7 +153,7 @@ class PayoutSetupTest(TestCase):
         self.assertEqual((d["country"], d["provider"], d["currency"]), ("NG", "paystack", "NGN"))
         self.assertTrue(any(x["code"] == "GH" for x in d["countries"]))
         d = self.c.post("/api/v1/auth/payout-country/", {"country": "GH"}, format="json").json()
-        self.assertEqual((d["provider"], d["currency"], d["enabled"]), ("flutterwave", "USD", True))
+        self.assertEqual((d["provider"], d["currency"], d["enabled"]), ("flutterwave", "GHS", True))
 
     def test_cannot_switch_country_after_paid_sales(self):
         b = Booking.objects.create(customer=self.cust, event=self.event, subtotal=100, total_amount=100,
@@ -202,4 +211,25 @@ class NexoraKeepsCurrenciesApartTest(TestCase):
                                    host_payout_amount=Decimal(amt) * 19 / 20, paid_at=timezone.now())
         d = nexora_dashboard(30)
         self.assertEqual(d["money"]["all_time"]["gmv"], 3652.5)
-        self.assertEqual(d["usd"]["all_time"]["gmv"], 20.76)
+        self.assertEqual(d["foreign"][0]["currency"], "USD")
+        self.assertEqual(d["foreign"][0]["all_time"]["gmv"], 20.76)
+
+
+class HostSignupCountryTest(TestCase):
+    def test_host_picks_country_at_signup(self):
+        r = self.client.get("/api/v1/auth/countries/")
+        self.assertTrue(any(c["code"] == "KE" and c["currency"] == "KES" for c in r.json()))
+        r = self.client.post("/api/v1/auth/register/", {
+            "email": "ama@t.test", "first_name": "Ama", "last_name": "Mensah", "role": "host",
+            "country": "GH", "password": "Str0ng!pass99", "password_confirm": "Str0ng!pass99"},
+            content_type="application/json")
+        self.assertEqual(r.status_code, 201, r.content)
+        hp = HostProfile.objects.get(user__email="ama@t.test")
+        self.assertEqual(hp.country_code, "GH")
+
+    def test_signup_without_country_defaults_to_nigeria(self):
+        r = self.client.post("/api/v1/auth/register/", {
+            "email": "tolu@t.test", "first_name": "Tolu", "last_name": "A", "role": "host",
+            "password": "Str0ng!pass99", "password_confirm": "Str0ng!pass99"}, content_type="application/json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(HostProfile.objects.get(user__email="tolu@t.test").country_code, "NG")

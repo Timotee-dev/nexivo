@@ -154,8 +154,8 @@ class Event(models.Model):
 
     @property
     def currency_symbol(self):
-        from core.regions import CURRENCY_SYMBOLS
-        return CURRENCY_SYMBOLS.get(self.currency, self.currency)
+        from core.regions import symbol
+        return symbol(self.currency)
 
     def __str__(self):
         return self.title

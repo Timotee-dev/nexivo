@@ -117,8 +117,8 @@
 
   <div class="nx-alerts" id="nx-alerts"></div>
   <div id="nx-usd-wrap" hidden>
-    <div class="nx-section"><h2>US dollar sales (hosts outside Nigeria)</h2></div>
-    <div class="nx-kpis" id="nx-usd"></div>
+    <div class="nx-section"><h2>Sales by hosts outside Nigeria (each in its own currency)</h2></div>
+    <div id="nx-usd"></div>
   </div>
 
   <div class="nx-section"><h2 id="nx-top-title">Last 30 days</h2></div>
@@ -255,18 +255,15 @@
       ? alerts.map(([c, l, href]) => `<a class="nx-alert" href="${href}"><b>${c}</b> ${l} →</a>`).join('')
       : '<span class="nx-alert nx-alert--ok"><b>✓</b> Nothing needs your attention</span>';
 
-    // Dollar sales from hosts abroad, kept apart from the Naira figures.
-    const u = d.usd || {};
-    const usdF = v => '$' + Number(v || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    $('nx-usd-wrap').hidden = !((u.all_time || {}).payments > 0);
-    if (u.all_time && u.all_time.payments > 0) {
-      $('nx-usd').innerHTML = [
-        kpi('Your cut ($, all time)', usdF(u.all_time.commission), 'Your 5% on dollar sales', true),
-        kpi('Dollar sales (all time)', usdF(u.all_time.gmv), `${n(u.all_time.payments)} payments`),
-        kpi('Your cut ($, this period)', usdF(u.period.commission)),
-        kpi('Dollar sales (this period)', usdF(u.period.gmv), `${n(u.period.payments)} payments`),
-      ].join('');
-    }
+    // Sales by hosts abroad: one row per currency, never added to the Naira figures.
+    const fx = d.foreign || [];
+    $('nx-usd-wrap').hidden = !fx.length;
+    $('nx-usd').innerHTML = fx.map(f => `<div class="nx-kpis" style="margin-bottom:14px">${[
+      kpi(`Your cut (${f.currency}, all time)`, Money.fmt(f.all_time.commission, f.currency), 'Your 5%', true),
+      kpi(`Sales (${f.currency}, all time)`, Money.fmt(f.all_time.gmv, f.currency), `${n(f.all_time.payments)} payments`),
+      kpi(`Your cut (${f.currency}, this period)`, Money.fmt(f.period.commission, f.currency)),
+      kpi(`Sales (${f.currency}, this period)`, Money.fmt(f.period.gmv, f.currency), `${n(f.period.payments)} payments`),
+    ].join('')}</div>`).join('');
 
     // Top row follows the period buttons: "Today" for 1, else the last N days.
     const isToday = days === 1;

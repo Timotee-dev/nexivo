@@ -4,27 +4,37 @@
  * No external dependencies beyond the page itself.
  */
 
-/* Money in the right currency: ₦ for Nigerian events, $ for everyone else. */
+/* Money in the event's own currency: ₦, GH₵, KSh, £, €, $ … */
 const Money = (() => {
-  const SYM = { NGN: '₦', USD: '$' };
+  const ZERO = new Set(['JPY','KRW','XAF','XOF','UGX','RWF','CLP','VND','ISK']);
   let hostCur = null;
   try { hostCur = sessionStorage.getItem('nexivo_host_currency'); } catch (_) {}
   function fmt(n, cur = 'NGN', opts = {}) {
     const c = (cur || 'NGN').toUpperCase();
-    const v = Number(n || 0);
-    const cents = c === 'USD' && Math.round(v * 100) % 100 !== 0;
-    const digits = opts.decimals ?? (cents ? 2 : 0);
-    return (SYM[c] || c + ' ') + Math.abs(v).toLocaleString(undefined,
-      { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, cents ? 2 : 0) });
+    const v = Math.abs(Number(n || 0));
+    const hasCents = !ZERO.has(c) && Math.round(v * 100) % 100 !== 0;
+    const digits = opts.decimals ?? (hasCents ? 2 : 0);
+    try {
+      return new Intl.NumberFormat('en', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol',
+        minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, hasCents ? 2 : 0) }).format(v);
+    } catch (_) {
+      return c + ' ' + v.toLocaleString();
+    }
   }
-  // For host pages: the signed-in host's own currency (from their payout country).
+  function sym(cur) {
+    try {
+      return new Intl.NumberFormat('en', { style: 'currency', currency: (cur || 'NGN').toUpperCase(),
+        currencyDisplay: 'narrowSymbol' }).formatToParts(0).find(p => p.type === 'currency')?.value || cur;
+    } catch (_) { return cur; }
+  }
+  // For host pages: the signed-in host's own currency (from their country).
   async function loadHost() {
     if (hostCur) return hostCur;
     try { hostCur = (await Api.get('/auth/payout-country/')).currency || 'NGN'; } catch (_) { hostCur = 'NGN'; }
     try { sessionStorage.setItem('nexivo_host_currency', hostCur); } catch (_) {}
     return hostCur;
   }
-  return { fmt, sym: c => SYM[(c || 'NGN').toUpperCase()] || c, loadHost,
+  return { fmt, sym, loadHost,
            host: (n, o) => fmt(n, hostCur || 'NGN', o), hostCurrency: () => hostCur || 'NGN' };
 })();
 

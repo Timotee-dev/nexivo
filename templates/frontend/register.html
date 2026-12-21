@@ -20,6 +20,11 @@
           <option value="host">Host events</option>
         </select>
       </div>
+      <div class="form-group" id="country-group" hidden>
+        <label class="form-label" for="country">Country you live in</label>
+        <select class="form-select" id="country" name="country"><option value="NG">Nigeria</option></select>
+        <p class="text-muted" id="country-note" style="font-size:.8rem;margin-top:6px">Your events will be priced in your own currency.</p>
+      </div>
       <div class="form-group"><label class="form-label">Password</label><input class="form-input" type="password" id="password" name="password" autocomplete="new-password" required></div>
       <div class="form-group"><label class="form-label">Confirm Password</label><input class="form-input" type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required></div>
       <button class="btn btn--primary btn--full" type="submit">Create Account</button>

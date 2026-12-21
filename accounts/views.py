@@ -220,6 +220,16 @@ class BankListView(APIView):
         return Response(banks)
 
 
+class CountryListView(APIView):
+    """GET /api/v1/auth/countries/ — public list for the host sign-up form."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from core.regions import country_list
+        return Response(country_list())
+
+
 class PayoutCountryView(APIView):
     """
     GET  /api/v1/auth/payout-country/ — the host's country, how they get paid, and the country list.

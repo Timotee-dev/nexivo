@@ -94,9 +94,9 @@
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
   await Money.loadHost();
-  if (Money.hostCurrency() === 'USD') {
+  if (Money.hostCurrency() !== 'NGN') {
     document.getElementById('fee-row').textContent = 'Card processing fee (paid by the buyer at checkout)';
-    document.getElementById('fee-note').textContent = 'Your events are priced in US dollars. The card processing '
+    document.getElementById('fee-note').textContent = `Your events are priced in ${Money.hostCurrency()}. The card processing `
       + 'fee is added to the buyer\'s bill, so you receive about 95% of ticket sales, paid out by our payment '
       + 'partner to the account you connected.';
   }

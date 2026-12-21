@@ -17,8 +17,8 @@ logger = logging.getLogger("nexivo")
 
 
 def _sym(currency):
-    from core.regions import CURRENCY_SYMBOLS
-    return CURRENCY_SYMBOLS.get((currency or "NGN").upper(), currency or "")
+    from core.regions import symbol
+    return symbol(currency)
 
 def _get_preference(user):
     pref, _ = NotificationPreference.objects.get_or_create(user=user)

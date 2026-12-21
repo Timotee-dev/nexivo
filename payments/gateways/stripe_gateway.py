@@ -15,6 +15,19 @@ from django.conf import settings
 from payments.gateways.base import BaseGatewayClient, GatewayError
 
 
+def _minor(amount, currency):
+    """Stripe wants the smallest unit: cents for GBP/EUR/USD, whole yen for JPY."""
+    from core.regions import ZERO_DECIMAL
+    factor = 1 if (currency or "").upper() in ZERO_DECIMAL else 100
+    return int((Decimal(amount) * factor).to_integral_value())
+
+
+def _major(amount_minor, currency):
+    from core.regions import ZERO_DECIMAL
+    factor = 1 if (currency or "").upper() in ZERO_DECIMAL else 100
+    return Decimal(amount_minor) / factor
+
+
 class StripeClient(BaseGatewayClient):
     name = "stripe"
 
@@ -23,7 +36,7 @@ class StripeClient(BaseGatewayClient):
         self.webhook_secret = settings.STRIPE_WEBHOOK_SECRET
 
     def initialize_transaction(self, *, reference, amount, currency, email, callback_url, metadata, connected_account_id=None, commission_amount=None):
-        amount_minor = int((Decimal(amount) * 100).to_integral_value())
+        amount_minor = _minor(amount, currency)
         try:
             session_kwargs = {
                 "mode": "payment",
@@ -44,7 +57,7 @@ class StripeClient(BaseGatewayClient):
             }
             if connected_account_id and commission_amount is not None:
                 session_kwargs["payment_intent_data"] = {
-                    "application_fee_amount": int((Decimal(commission_amount) * 100).to_integral_value()),
+                    "application_fee_amount": _minor(commission_amount, currency),
                     "transfer_data": {"destination": connected_account_id},
                 }
             session = stripe.checkout.Session.create(**session_kwargs)
@@ -73,7 +86,7 @@ class StripeClient(BaseGatewayClient):
             status = "pending"   # complete but money not captured yet
         return {
             "status": status,
-            "amount": Decimal(matched.amount_total or 0) / 100,
+            "amount": _major(matched.amount_total or 0, matched.currency),
             "currency": matched.currency,
             "gateway_transaction_id": matched.payment_intent or matched.id,
             "raw": matched,
@@ -114,7 +127,8 @@ class StripeClient(BaseGatewayClient):
         try:
             kwargs = {"payment_intent": gateway_transaction_id}
             if amount is not None:
-                kwargs["amount"] = int((Decimal(amount) * 100).to_integral_value())
+                currency = stripe.PaymentIntent.retrieve(gateway_transaction_id).currency
+                kwargs["amount"] = _minor(amount, currency)
             refund = stripe.Refund.create(**kwargs)
         except stripe.error.StripeError as exc:
             raise GatewayError(f"Stripe refund failed: {exc}") from exc
