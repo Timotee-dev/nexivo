@@ -274,3 +274,64 @@ def send_host_event_results_task():
     if sent:
         logger.info("Sent %s host event-results emails", sent)
     return sent
+
+
+# ── Host sale alert ──────────────────────────────────────────────────────
+
+@shared_task(bind=True, max_retries=2, default_retry_delay=60)
+def notify_host_of_sale_task(self, booking_id):
+    """
+    Email the host each time someone buys a ticket to their event.
+    Sent once per booking (host_notified_at); complimentary tickets don't count.
+    """
+    from bookings.models import Booking
+    from notifications.channels.email_channel import send_email
+    from notifications.services import _sym
+    from tickets.models import Ticket
+
+    with transaction.atomic():
+        booking = (Booking.objects.select_for_update()
+                   .select_related("event", "event__host", "customer").filter(pk=booking_id).first())
+        if (not booking or booking.is_complimentary or booking.host_notified_at
+                or booking.status != Booking.Status.CONFIRMED):
+            return "skipped"
+        booking.host_notified_at = timezone.now()
+        booking.save(update_fields=["host_notified_at"])
+
+    event = booking.event
+    host = event.host
+    items = [f"{i.quantity} × {i.ticket_type.name}" for i in booking.items.select_related("ticket_type")]
+    sold = Ticket.objects.filter(event=event, booking_item__booking__is_complimentary=False) \
+        .exclude(status__in=[Ticket.Status.CANCELLED, Ticket.Status.REFUNDED]).count()
+    sym = _sym(booking.currency)
+    buyer = booking.customer_name or "Someone"
+    ctx = {
+        "host_name": host.first_name or "there",
+        "buyer_name": buyer,
+        "items": items,
+        "amount": f"{sym}{booking.subtotal:,.2f}",
+        "event_title": event.title,
+        "total_sold": sold,
+        "booking_reference": booking.booking_reference,
+        "dashboard_url": f"{settings.FRONTEND_URL.rstrip('/')}/dashboard/events/{event.slug}/manage/",
+    }
+    ok, err = send_email(
+        to_email=host.email,
+        subject=f"🎟️ New ticket sale — {event.title}",
+        body="", template="emails/host_new_sale.html", context=ctx,
+    )
+    if not ok:
+        # Let a retry try again rather than marking it done.
+        Booking.objects.filter(pk=booking_id).update(host_notified_at=None)
+        logger.warning("Host sale email failed for %s: %s", booking_id, err)
+    return "sent" if ok else "failed"
+
+
+def queue_host_sale_alert(booking):
+    booking_id = str(booking.pk)
+
+    def _dispatch():
+        from notifications.background import run_in_background
+        run_in_background(notify_host_of_sale_task, booking_id)
+
+    transaction.on_commit(_dispatch)

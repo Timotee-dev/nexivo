@@ -188,7 +188,9 @@ function renderTiers(tiers) {
   box.innerHTML = tiers.map(t => {
     const total = Number(t.quantity_total || 0);
     const left  = Number(t.quantity_remaining || 0);
-    const sold  = Math.max(total - left, 0);
+    // Paid tickets only; tickets held for buyers still at checkout are shown apart.
+    const sold  = t.sold_count ?? Math.max(total - left, 0);
+    const held  = Number(t.held_count || 0);
     const pct   = total ? Math.round(sold / total * 100) : 0;
     return `
       <div class="mg-tier ${t.is_active ? '' : 'mg-tier--off'}">
@@ -199,7 +201,7 @@ function renderTiers(tiers) {
           </div>
           <span class="mg-pill ${t.is_active ? 'mg-pill--on' : 'mg-pill--off'}">${t.is_active ? 'On sale' : 'Closed'}</span>
         </div>
-        <div class="text-muted" style="font-size:.8125rem">${sold} sold · ${left} left of ${total}</div>
+        <div class="text-muted" style="font-size:.8125rem">${sold} sold · ${left} left of ${total}${held ? ` · ${held} at checkout` : ''}</div>
         <div class="mg-bar"><span style="width:${pct}%"></span></div>
         <div class="mg-actions">
           <button class="btn btn--${t.is_active ? 'outline' : 'gold'} btn--sm mg-actions__main" data-toggle="${t.id}" data-active="${t.is_active}">

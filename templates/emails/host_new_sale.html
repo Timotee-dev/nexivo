@@ -1,0 +1,27 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">You just sold a ticket 🎉</h2>
+
+<p style="margin:0 0 20px;line-height:1.6">
+  Hi {{ host_name }}, <strong>{{ buyer_name }}</strong> just bought tickets to
+  <strong>{{ event_title }}</strong>.
+</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 24px;font-size:15px">
+  <tr><td style="padding:8px 0;color:#6b6b6b">Tickets</td>
+      <td style="padding:8px 0;text-align:right"><strong>{{ items|join:", " }}</strong></td></tr>
+  <tr><td style="padding:8px 0;color:#6b6b6b">Ticket value</td>
+      <td style="padding:8px 0;text-align:right"><strong>{{ amount }}</strong></td></tr>
+  <tr><td style="padding:8px 0;color:#6b6b6b">Booking</td>
+      <td style="padding:8px 0;text-align:right">{{ booking_reference }}</td></tr>
+  <tr><td style="padding:8px 0;color:#6b6b6b;border-top:1px solid #eee">Total sold so far</td>
+      <td style="padding:8px 0;text-align:right;border-top:1px solid #eee"><strong>{{ total_sold }}</strong></td></tr>
+</table>
+
+<p style="margin:0 0 24px;line-height:1.6">
+  Keep the momentum going: share your event link again today. Every share brings in more buyers.
+</p>
+
+<p style="margin:0 0 8px"><a href="{{ dashboard_url }}"
+  style="display:inline-block;background:#111;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">See your sales</a></p>
+{% endblock %}

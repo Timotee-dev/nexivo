@@ -53,3 +53,11 @@ def _apply_migrations():
 
 
 _apply_migrations()
+
+# Background jobs (release unpaid reservations, re-check payments, resend
+# missing tickets). See core/scheduler_boot.py.
+try:
+    from core.scheduler_boot import start as _start_scheduler
+    _start_scheduler()
+except Exception:
+    logging.getLogger("nexivo.startup").exception("Could not start the scheduler")

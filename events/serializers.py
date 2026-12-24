@@ -56,6 +56,22 @@ class TicketTypeSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "quantity_remaining", "created_at"]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # For the event's host (and admins) only: tickets actually paid for,
+        # and tickets held for buyers still at checkout. "total − remaining"
+        # counted unpaid checkouts as sales.
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and (
+                instance.event.host_id == user.id or getattr(user, "is_super_admin", False)):
+            from tickets.models import Ticket
+            sold = Ticket.objects.filter(ticket_type=instance, booking_item__booking__is_complimentary=False) \
+                .exclude(status__in=[Ticket.Status.CANCELLED, Ticket.Status.REFUNDED]).count()
+            data["sold_count"] = sold
+            data["held_count"] = max(instance.quantity_total - instance.quantity_remaining - sold, 0)
+        return data
+
     def validate(self, attrs):
         # Fall back to the saved values on a partial update. Reading
         # attrs.get("price", 0) meant any PATCH that did not include a price —

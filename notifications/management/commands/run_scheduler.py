@@ -76,8 +76,21 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--once", action="store_true", help="Run every job once and exit.")
+        parser.add_argument("--no-lock", dest="standalone", action="store_false",
+                            help="Don't wait for the shared scheduler lock.")
 
     def handle(self, *args, once=False, **options):
+        # Started by itself (Dockerfile): wait for the shared lock so it never
+        # runs alongside the copy the web app starts (core/scheduler_boot.py).
+        held = None
+        if not once and options.get("standalone", True):
+            from django.db import connection
+            if connection.vendor == "postgresql" and not options.get("_boot"):
+                from core.scheduler_boot import try_become_scheduler
+                while held is None:
+                    held = try_become_scheduler()
+                    if held is None:
+                        time.sleep(60)
         last_run = {}
         first = {name: True for name, _, _ in JOBS}
         logger.info("Scheduler started: %s", ", ".join(n for n, _, _ in JOBS))

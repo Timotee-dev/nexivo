@@ -300,6 +300,14 @@ def confirm_booking(booking: Booking, force_resend: bool = False):
     except Exception as e:
         logger.error("Failed to queue booking confirmation email: %s", e)
 
+    # Tell the host about the sale (once per booking; not for complimentary).
+    if not booking.is_complimentary:
+        try:
+            from notifications.tasks import queue_host_sale_alert
+            queue_host_sale_alert(booking)
+        except Exception as e:
+            logger.error("Failed to queue host sale alert: %s", e)
+
     # Credit marketer commission if event was referred
     try:
         from marketers.services import credit_marketer_commission
