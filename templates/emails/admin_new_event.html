@@ -1,0 +1,21 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">New event just created 🆕</h2>
+
+<p style="margin:0 0 20px;line-height:1.6"><strong>{{ host_name }}</strong> created <strong>{{ event_title }}</strong>.</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 24px;font-size:15px">
+  <tr><td style="padding:7px 0;color:#6b6b6b">Host</td><td style="padding:7px 0;text-align:right">{{ host_email }} · {{ host_phone }}</td></tr>
+  <tr><td style="padding:7px 0;color:#6b6b6b">Country</td><td style="padding:7px 0;text-align:right">{{ country }}</td></tr>
+  <tr><td style="padding:7px 0;color:#6b6b6b">Payout account</td><td style="padding:7px 0;text-align:right">{% if has_payout %}✅ Set up{% else %}⚠️ Not set up — paid tickets blocked{% endif %}</td></tr>
+  <tr><td style="padding:7px 0;color:#6b6b6b">Status</td><td style="padding:7px 0;text-align:right">{{ status }}</td></tr>
+  <tr><td style="padding:7px 0;color:#6b6b6b">When</td><td style="padding:7px 0;text-align:right">{{ when }}</td></tr>
+  <tr><td style="padding:7px 0;color:#6b6b6b">Where</td><td style="padding:7px 0;text-align:right">{{ where }}</td></tr>
+  <tr><td style="padding:7px 0;color:#6b6b6b;vertical-align:top">Tickets</td><td style="padding:7px 0;text-align:right">{% for t in tiers %}{{ t }}<br>{% empty %}No ticket tiers yet{% endfor %}</td></tr>
+</table>
+
+<p style="margin:0 0 8px">
+  <a href="{{ event_url }}" style="display:inline-block;background:#111;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;margin-right:8px">View event</a>
+  <a href="{{ admin_url }}" style="display:inline-block;border:1px solid #111;color:#111;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:600">Open in admin</a>
+</p>
+{% endblock %}

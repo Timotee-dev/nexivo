@@ -402,3 +402,6 @@ if "test" in sys.argv or "pytest" in sys.modules:
 # Price of one day of advertising, in naira. Change it on Render without
 # touching the code.
 ADS_RATE_PER_DAY = config("ADS_RATE_PER_DAY", default=2000, cast=int)
+
+# Extra addresses (comma-separated) emailed when a host creates an event.
+NEXORA_ALERT_EMAILS = config("NEXORA_ALERT_EMAILS", default="")

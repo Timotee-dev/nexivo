@@ -73,3 +73,24 @@ class SchedulerBootTest(TransactionTestCase):
         again = try_become_scheduler()                # holder gone: someone takes over
         self.assertIsNotNone(again)
         again.close()
+
+
+class AdminNewEventEmailTest(TestCase):
+    def test_nexora_emailed_when_host_creates_event(self):
+        from accounts.models import User
+        host, cust, event, tt = make_setup()
+        boss = User.objects.create_user(email="boss@t.test", password="p", username="boss",
+                                        role=User.Role.SUPER_ADMIN)
+        payload = {"title": "Ondo Rooftop Jam", "description": "Big night", "event_type": "virtual",
+                   "virtual_platform": "Zoom",
+                   "start_datetime": "2027-02-01T18:00:00Z", "end_datetime": "2027-02-01T23:00:00Z",
+                   "ticket_types": [{"name": "Free", "price": "0", "quantity_total": 50}]}
+        with patch("notifications.channels.email_channel.send_email", return_value=(True, None)) as m:
+            with self.captureOnCommitCallbacks(execute=True):
+                r = auth_client(host).post("/api/v1/events/mine/", payload, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        sent = [c.kwargs for c in m.call_args_list if c.kwargs.get("to_email") == "boss@t.test"]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Ondo Rooftop Jam", sent[0]["subject"])
+        from django.template.loader import render_to_string
+        self.assertIn("New event just created", render_to_string("emails/admin_new_event.html", sent[0]["context"]))

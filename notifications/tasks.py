@@ -335,3 +335,63 @@ def queue_host_sale_alert(booking):
         run_in_background(notify_host_of_sale_task, booking_id)
 
     transaction.on_commit(_dispatch)
+
+
+# ── Nexora alert: a host created an event ────────────────────────────────
+
+@shared_task(bind=True, max_retries=2, default_retry_delay=60)
+def notify_admin_new_event_task(self, event_id):
+    """Email Nexivo's super-admins (plus NEXORA_ALERT_EMAILS) when a host creates an event."""
+    from accounts.models import User
+    from events.models import Event
+    from notifications.channels.email_channel import send_email
+    from notifications.services import _sym
+
+    event = Event.objects.select_related("host").filter(pk=event_id).first()
+    if not event:
+        return "missing"
+    from django.db.models import Q
+    to = set(User.objects.filter(Q(role=User.Role.SUPER_ADMIN) | Q(is_superuser=True), is_active=True)
+             .values_list("email", flat=True))
+    to |= {e.strip() for e in getattr(settings, "NEXORA_ALERT_EMAILS", "").split(",") if e.strip()}
+    to.discard(event.host.email)       # don't alert yourself about your own event
+    if not to:
+        return "no recipients"
+
+    tiers = [f"{t.name} — {'Free' if t.is_free else _sym(t.currency) + f'{t.price:,.0f}'} ({t.quantity_total})"
+             for t in event.ticket_types.all()]
+    base = settings.FRONTEND_URL.rstrip("/")
+    host = event.host
+    profile = getattr(host, "host_profile", None)
+    ctx = {
+        "event_title": event.title,
+        "host_name": host.get_full_name() or host.email,
+        "host_email": host.email,
+        "host_phone": getattr(host, "phone_number", "") or "—",
+        "has_payout": bool(profile and profile.can_sell_paid_tickets),
+        "country": getattr(profile, "country_code", "NG"),
+        "status": event.get_status_display(),
+        "when": timezone.localtime(event.start_datetime).strftime("%a %d %b %Y, %I:%M %p") if event.start_datetime else "—",
+        "where": ", ".join(x for x in [event.venue_name, event.city] if x) or "—",
+        "tiers": tiers,
+        "event_url": f"{base}/events/{event.slug}/",
+        "admin_url": f"{base}/admin/events/event/{event.id}/change/",
+    }
+    sent = 0
+    for email in sorted(to):
+        ok, err = send_email(to_email=email, subject=f"🆕 New event on Nexivo — {event.title}",
+                             body="", template="emails/admin_new_event.html", context=ctx)
+        sent += bool(ok)
+        if not ok:
+            logger.warning("New-event alert to %s failed: %s", email, err)
+    return f"sent {sent}"
+
+
+def queue_admin_new_event_alert(event):
+    event_id = str(event.pk)
+
+    def _dispatch():
+        from notifications.background import run_in_background
+        run_in_background(notify_admin_new_event_task, event_id)
+
+    transaction.on_commit(_dispatch)

@@ -394,6 +394,13 @@ class MyEventsView(generics.ListCreateAPIView):
             target_model="Event", target_id=str(event.id), metadata={"title": event.title},
         )
 
+        # Let Nexora know a host just created an event.
+        try:
+            from notifications.tasks import queue_admin_new_event_alert
+            queue_admin_new_event_alert(event)
+        except Exception:
+            pass
+
 
 PUBLISHABLE_STATUSES = (
     Event.Status.DRAFT,
