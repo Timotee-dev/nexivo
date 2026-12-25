@@ -62,3 +62,38 @@ class BankSetupTest(TestCase):
             html = open(f"templates/frontend/{page}.html").read()
             self.assertIn('value="50515">Moniepoint', html)
             self.assertNotIn('value="526"', html)
+
+
+@override_settings(PAYSTACK_SECRET_KEY="sk_test_x", FLUTTERWAVE_SECRET_KEY="", STRIPE_SECRET_KEY="")
+class ResubmitBankTest(TestCase):
+    """Re-saving bank details updates the host's subaccount; it never makes a second one."""
+
+    def setUp(self):
+        self.host = User.objects.create_user(email="r@t.test", password="p", username="r", role=User.Role.HOST)
+        self.hp = HostProfile.objects.create(user=self.host, bank_name="GTBank", bank_code="058",
+                                             account_number="0123456789", paystack_subaccount_code="ACCT_old",
+                                             bank_details_verified=True)
+        self.hp.refresh_paid_ticket_eligibility()
+
+    def test_resubmit_updates_existing_subaccount(self):
+        with patch("payments.gateways.paystack.PaystackClient.create_subaccount") as create, \
+             patch("payments.gateways.paystack.PaystackClient._request",
+                   return_value={"data": {"subaccount_code": "ACCT_old"}}) as req:
+            r = auth_client(self.host).post(URL, {"bank_name": "United Bank For Africa", "bank_code": "033",
+                                                  "account_number": "2222222222"}, format="json")
+        self.assertEqual(r.status_code, 202, r.content)
+        create.assert_not_called()
+        self.assertEqual(req.call_args.args[:2], ("PUT", "/subaccount/ACCT_old"))
+        hp = HostProfile.objects.get(pk=self.hp.pk)
+        self.assertEqual((hp.paystack_subaccount_code, hp.bank_code), ("ACCT_old", "033"))
+        self.assertTrue(hp.can_sell_paid_tickets)
+
+    def test_rejected_new_details_keep_the_old_account_working(self):
+        err = GatewayError('Paystack error 400: {"status":false,"message":"Account details are invalid"}')
+        with patch("payments.gateways.paystack.PaystackClient._request", side_effect=err):
+            r = auth_client(self.host).post(URL, {"bank_name": "X", "bank_code": "033",
+                                                  "account_number": "9999999999"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        hp = HostProfile.objects.get(pk=self.hp.pk)
+        self.assertEqual((hp.bank_code, hp.paystack_subaccount_code), ("058", "ACCT_old"))
+        self.assertTrue(hp.can_sell_paid_tickets)

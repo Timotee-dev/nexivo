@@ -39,12 +39,18 @@ def create_host_subaccounts(host_profile_id):
     error = None
     code = None
     try:
+        # A host who already has a payout subaccount gets it UPDATED with the new
+        # bank details. Creating a second one split money across two accounts.
         if provider == PAYSTACK:
             from payments.gateways.paystack import PaystackClient
-            code = PaystackClient().create_subaccount(host_profile=profile).get("subaccount_code")
+            client, existing = PaystackClient(), profile.paystack_subaccount_code
         else:
             from payments.gateways.flutterwave import FlutterwaveClient
-            code = FlutterwaveClient().create_subaccount(host_profile=profile).get("subaccount_code")
+            client, existing = FlutterwaveClient(), profile.flutterwave_subaccount_id
+        if existing:
+            code = client.update_subaccount(subaccount_code=existing, host_profile=profile).get("subaccount_code")
+        else:
+            code = client.create_subaccount(host_profile=profile).get("subaccount_code")
         if not code:
             error = f"{provider.title()} did not return a payout account."
     except GatewayError as exc:

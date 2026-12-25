@@ -93,6 +93,18 @@ class FlutterwaveClient(BaseGatewayClient):
         result = data.get("data", {})
         return {"subaccount_code": str(result.get("id", "")), "raw": data}
 
+    def update_subaccount(self, *, subaccount_code, host_profile):
+        """Change the bank on the host's existing Flutterwave subaccount."""
+        try:
+            account_number = host_profile.decrypted_account_number
+        except Exception:
+            account_number = host_profile.account_number
+        self._request("PUT", f"/subaccounts/{subaccount_code}", json={
+            "account_bank": host_profile.bank_code, "account_number": account_number,
+            "business_name": host_profile.business_name or host_profile.user.username,
+        })
+        return {"subaccount_code": subaccount_code}
+
     def list_banks(self, country):
         data = self._request("GET", f"/banks/{country.upper()}")
         seen, banks = set(), []

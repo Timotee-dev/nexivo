@@ -163,6 +163,10 @@ class SubmitBankAccountView(APIView):
         serializer.is_valid(raise_exception=True)
 
         profile, _ = HostProfile.objects.get_or_create(user=request.user)
+        # Keep the old details: if the gateway rejects the new ones, the host's
+        # existing payout account carries on working instead of being cut off.
+        previous = {f: getattr(profile, f) for f in ("bank_name", "bank_code", "account_number",
+                                                      "account_name", "bank_details_verified")}
         for field, value in serializer.validated_data.items():
             setattr(profile, field, value)
         profile.bank_details_verified = False
@@ -175,6 +179,12 @@ class SubmitBankAccountView(APIView):
             return Response({"detail": "Hosts in your country connect payouts with Stripe instead. "
                                        "Use 'Connect with Stripe'."}, status=400)
         outcome = create_host_subaccounts(profile.id) or {}
+        if not outcome.get("ok") and previous["bank_details_verified"]:
+            profile.refresh_from_db()
+            for f, v in previous.items():
+                setattr(profile, f, v)
+            profile.save()
+            profile.refresh_paid_ticket_eligibility()
 
         # Tell the host straight away if the gateway rejected the details,
         # instead of "verification in progress" while nothing is happening.

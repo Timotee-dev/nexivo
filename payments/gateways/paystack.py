@@ -70,21 +70,29 @@ class PaystackClient(BaseGatewayClient):
             "raw": data,
         }
 
-    def create_subaccount(self, *, host_profile):
+    def _subaccount_payload(self, host_profile):
         # account_number is encrypted — use the decrypted accessor
         try:
             account_number = host_profile.decrypted_account_number
         except Exception:
             account_number = host_profile.account_number
-        payload = {
+        return {
             "business_name": host_profile.business_name or host_profile.user.get_full_name() or host_profile.user.username,
             "settlement_bank": host_profile.bank_code,
             "account_number": account_number,
             "percentage_charge": 5,  # platform takes 5%
         }
-        data = self._request("POST", "/subaccount", json=payload)
+
+    def create_subaccount(self, *, host_profile):
+        data = self._request("POST", "/subaccount", json=self._subaccount_payload(host_profile))
         result = data.get("data", {})
         return {"subaccount_code": result.get("subaccount_code"), "raw": data}
+
+    def update_subaccount(self, *, subaccount_code, host_profile):
+        """Change the bank on the host's existing subaccount (no duplicate subaccounts)."""
+        data = self._request("PUT", f"/subaccount/{subaccount_code}", json=self._subaccount_payload(host_profile))
+        result = data.get("data", {})
+        return {"subaccount_code": result.get("subaccount_code") or subaccount_code, "raw": data}
 
     def list_banks(self):
         data = self._request("GET", "/bank", params={"country": "nigeria", "currency": "NGN", "perPage": 200})
