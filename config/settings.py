@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "affiliates",
     "ads",
     "autopilot",
+    "scout",
 ]
 
 # ── Middleware ─────────────────────────────────────────────────────────────
@@ -408,3 +409,18 @@ ADS_RATE_PER_DAY = config("ADS_RATE_PER_DAY", default=2000, cast=int)
 
 # Extra addresses (comma-separated) emailed when a host creates an event.
 NEXORA_ALERT_EMAILS = config("NEXORA_ALERT_EMAILS", default="teetimo29@gmail.com")
+
+# ── Organiser finder (scout app) ───────────────────────────────────────────
+SCOUT_ENABLED = config("SCOUT_ENABLED", default=True, cast=bool)
+SCOUT_DAILY_LIMIT = config("SCOUT_DAILY_LIMIT", default=30, cast=int)
+SCOUT_SEARCHES_PER_RUN = config("SCOUT_SEARCHES_PER_RUN", default=4, cast=int)
+SERPER_API_KEY = config("SERPER_API_KEY", default="")
+GOOGLE_CSE_KEY = config("GOOGLE_CSE_KEY", default="")
+GOOGLE_CSE_ID = config("GOOGLE_CSE_ID", default="")
+BRAVE_SEARCH_KEY = config("BRAVE_SEARCH_KEY", default="")
+SCOUT_GMAIL_CLIENT_ID = config("SCOUT_GMAIL_CLIENT_ID", default="")
+SCOUT_GMAIL_CLIENT_SECRET = config("SCOUT_GMAIL_CLIENT_SECRET", default="")
+SCOUT_GMAIL_REFRESH_TOKEN = config("SCOUT_GMAIL_REFRESH_TOKEN", default="")
+SCOUT_BREVO_API_KEY = config("SCOUT_BREVO_API_KEY", default="")
+SCOUT_FROM_EMAIL = config("SCOUT_FROM_EMAIL", default="")
+SCOUT_REPLY_TO = config("SCOUT_REPLY_TO", default="teetimo29@gmail.com")

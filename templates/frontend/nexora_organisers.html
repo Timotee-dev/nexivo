@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Organiser finder — Nexora{% endblock %}
+{% block extra_css %}
+<style>
+  .sc { max-width: 1200px; margin: 0 auto; padding: 32px 20px 80px; }
+  .sc-head { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; }
+  .sc-head h1 { font-family: var(--font-display); font-size: 1.8rem; margin: 0; }
+  .sc-head h1 span { color: var(--gold); }
+  .sc-sub { color: var(--text-mute); font-size: .85rem; margin-top: 4px; max-width: 62ch; }
+  .sc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .sc-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; }
+  .sc-kpi b { display: block; font-family: var(--font-display); font-size: 1.5rem; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .sc-kpi span { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-mute); font-weight: 600; }
+  .sc-note { border: 1px solid rgba(212,175,70,.4); background: var(--gold-subtle); border-radius: 12px; padding: 12px 14px;
+             font-size: .85rem; line-height: 1.55; margin-bottom: 18px; }
+  .sc-note--ok { border-color: rgba(45,154,107,.35); background: rgba(45,154,107,.08); }
+  .sc-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .sc-tabs { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .sc-tabs button { background: none; border: 0; color: var(--text-sub); padding: 7px 14px; font-size: .8rem; cursor: pointer; }
+  .sc-tabs button.on { background: var(--gold); color: var(--on-gold, #111); font-weight: 600; }
+  .sc-search { flex: 1; min-width: 180px; max-width: 320px; }
+  .sc-list { display: flex; flex-direction: column; gap: 10px; }
+  .sc-row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  @media (max-width: 700px) { .sc-row { grid-template-columns: 1fr; } }
+  .sc-name { font-weight: 700; overflow-wrap: anywhere; }
+  .sc-meta { font-size: .78rem; color: var(--text-mute); margin-top: 3px; overflow-wrap: anywhere; }
+  .sc-contact { font-size: .85rem; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; overflow-wrap: anywhere; }
+  .sc-contact a { color: var(--gold); }
+  .sc-hint { font-size: .8rem; color: var(--text-sub); margin-top: 6px; overflow-wrap: anywhere; }
+  .sc-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  @media (max-width: 700px) { .sc-side { align-items: flex-start; } }
+  .sc-pill { font-size: .72rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-hi); white-space: nowrap; }
+  .sc-pill--emailed, .sc-pill--followed_up { border-color: rgba(212,175,70,.5); color: var(--gold); }
+  .sc-pill--replied, .sc-pill--joined { border-color: rgba(45,154,107,.5); color: var(--success); }
+  .sc-pill--bounced, .sc-pill--unsubscribed { border-color: rgba(217,79,79,.5); color: var(--error); }
+  .sc-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .sc-btns button, .sc-btns a { font-size: .75rem; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-hi);
+                                background: none; color: var(--text); cursor: pointer; text-decoration: none; }
+  .sc-btns .gold { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 600; }
+  .sc-empty { text-align: center; color: var(--text-mute); padding: 40px 10px; }
+  .sc-more { margin: 16px auto 0; display: block; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="sc" id="sc-gate" style="padding:80px 20px;text-align:center">Loading…</div>
+<div class="sc" id="sc" hidden>
+  <div class="sc-head">
+    <div>
+      <h1><span>Organiser</span> finder</h1>
+      <div class="sc-sub">Finds event organisers on Instagram, other ticket sites, campuses and the web, then emails
+        them about Nexivo by itself. Instagram-only organisers wait in "DM on Instagram" with a message ready to copy.</div>
+    </div>
+    <div class="sc-actions">
+      <a class="btn btn--outline btn--sm" href="/nexora/">← Command centre</a>
+      <button class="btn btn--gold btn--sm" id="sc-run">🔎 Search now</button>
+    </div>
+  </div>
+
+  <div class="sc-kpis" id="sc-kpis"></div>
+  <div id="sc-notes"></div>
+
+  <div class="sc-bar">
+    <div class="sc-tabs" id="sc-tabs">
+      <button data-s="" class="on">All</button>
+      <button data-s="new,emailed,followed_up">Email</button>
+      <button data-s="no_email">DM on Instagram</button>
+      <button data-s="replied,joined,dmed">Replied · joined · DM'd</button>
+      <button data-s="bounced,unsubscribed,skipped">Stopped</button>
+    </div>
+    <input class="form-input sc-search" id="sc-q" type="search" placeholder="Search name, city, email…" aria-label="Search organisers">
+  </div>
+  <div class="sc-list" id="sc-list"></div>
+  <button class="btn btn--outline btn--sm sc-more" id="sc-more" style="display:none">Load more</button>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  const user = (typeof Auth !== 'undefined') ? Auth.getUser() : null;
+  const gate = document.getElementById('sc-gate');
+  if (!user) { gate.innerHTML = 'Sign in with your admin account to open the organiser finder.<br><br>' +
+      '<a class="btn btn--gold" href="/auth/login/?next=/nexora/organisers/">Sign in</a>'; return; }
+  if (user.role !== 'super_admin') { location.href = '/'; return; }
+  gate.remove(); document.getElementById('sc').hidden = false;
+
+  const E = s => escHtml(s == null ? '' : String(s));
+  const fmt = n => Number(n || 0).toLocaleString();
+  let status = '', q = '', page = 1, next = null;
+
+  async function summary() {
+    const s = await Api.get('/scout/summary/');
+    const st = s.by_status || {};
+    const sum = keys => keys.reduce((a, k) => a + (st[k] || 0), 0);
+    const k = [['Organisers found', s.total], ['Found this week', s.found_this_week],
+               ['Emailed', sum(['emailed', 'followed_up', 'replied', 'joined'])],
+               ['Emails today', `${fmt(s.emailed_today)} / ${fmt(s.daily_limit)}`],
+               ['To DM on Instagram', st.no_email || 0], ['Replied', st.replied || 0], ['Signed up', st.joined || 0]];
+    document.getElementById('sc-kpis').innerHTML = k.map(([l, v]) =>
+      `<div class="sc-kpi"><span>${E(l)}</span><b>${typeof v === 'number' ? fmt(v) : E(v)}</b></div>`).join('');
+    const notes = [];
+    if (!s.enabled) notes.push(['', 'The finder is switched off (SCOUT_ENABLED=False on Render).']);
+    if (!s.sender) notes.push(['', '<b>Emails aren\'t going out yet.</b> Organisers are being found and saved, but nothing is sent until a sender is connected: your Gmail (recommended) or a separate Brevo account. Ask Claude to connect it.']);
+    else notes.push(['ok', `Emails go out by themselves through <b>${E(s.sender === 'gmail' ? 'your Gmail' : 'Brevo (outreach account)')}</b>, up to ${fmt(s.daily_limit)} a day, Monday–Saturday, 9 AM–6 PM in each organiser's time zone.`]);
+    notes.push([s.search_engine === 'duckduckgo' ? '' : 'ok', s.search_engine === 'duckduckgo'
+      ? 'Searching with DuckDuckGo (free, no key). It works but finds fewer organisers. A free Serper key (2,500 Google searches) makes it much stronger.'
+      : `Searching Google results via <b>${E(s.search_engine)}</b>.`]);
+    document.getElementById('sc-notes').innerHTML = notes.map(([c, t]) => `<div class="sc-note ${c ? 'sc-note--ok' : ''}">${t}</div>`).join('');
+  }
+
+  function row(l) {
+    const ig = l.instagram ? `<a href="https://instagram.com/${encodeURIComponent(l.instagram)}" target="_blank" rel="noopener">@${E(l.instagram)}</a>` : '';
+    const src = /^https?:\/\//.test(l.source_url) ? `<a href="${E(l.source_url)}" target="_blank" rel="noopener">where we found them</a>` : '';
+    const contact = [l.email ? `✉️ ${E(l.email)}` : '', ig ? `📷 ${ig}` : '', l.phone ? `📞 ${E(l.phone)}` : '', src].filter(Boolean).map(x => `<span>${x}</span>`).join('');
+    const when = l.emailed_at ? ' · emailed ' + new Date(l.emailed_at).toLocaleDateString() : '';
+    const btns = [];
+    if (l.instagram && ['no_email', 'new', 'emailed', 'followed_up'].includes(l.status)) {
+      btns.push(`<button class="gold" data-copy="${l.id}">Copy DM</button>`);
+      btns.push(`<a href="https://ig.me/m/${encodeURIComponent(l.instagram)}" target="_blank" rel="noopener">Open DM</a>`);
+      btns.push(`<button data-set="dmed" data-id="${l.id}">Mark DM sent</button>`);
+    }
+    if (!['replied', 'joined', 'unsubscribed'].includes(l.status)) btns.push(`<button data-set="replied" data-id="${l.id}">They replied</button>`);
+    if (!['skipped', 'joined', 'unsubscribed'].includes(l.status)) btns.push(`<button data-set="skipped" data-id="${l.id}">Skip</button>`);
+    return `<div class="sc-row">
+      <div style="min-width:0">
+        <div class="sc-name">${E(l.name || (l.instagram ? '@' + l.instagram : l.email))}</div>
+        <div class="sc-meta">${E(l.source_label)}${l.city ? ' · ' + E(l.city) : ''} · score ${E(l.score)} · found ${new Date(l.created_at).toLocaleDateString()}${E(when)}</div>
+        <div class="sc-contact">${contact}</div>
+        ${l.event_hint ? `<div class="sc-hint">${E(l.event_hint)}</div>` : ''}
+        ${l.last_error ? `<div class="sc-hint" style="color:var(--error)">${E(l.last_error)}</div>` : ''}
+      </div>
+      <div class="sc-side"><span class="sc-pill sc-pill--${E(l.status)}">${E(l.status_label)}</span><div class="sc-btns">${btns.join('')}</div></div>
+    </div>`;
+  }
+
+  const cache = {};
+  async function list(reset = true) {
+    if (reset) { page = 1; document.getElementById('sc-list').innerHTML = ''; }
+    const p = new URLSearchParams({ page }); if (status) p.set('status', status); if (q) p.set('q', q);
+    const d = await Api.get('/scout/leads/?' + p);
+    (d.results || []).forEach(l => cache[l.id] = l);
+    const el = document.getElementById('sc-list');
+    if (reset && !(d.results || []).length) el.innerHTML = '<div class="sc-empty">No organisers here yet. The finder searches every hour; tap "Search now" to start straight away.</div>';
+    else el.insertAdjacentHTML('beforeend', (d.results || []).map(row).join(''));
+    next = d.next; document.getElementById('sc-more').style.display = next ? '' : 'none';
+  }
+
+  document.getElementById('sc-list').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.copy) {
+      const t = cache[b.dataset.copy].dm_text;
+      try { await navigator.clipboard.writeText(t); Toast.success('DM copied. Paste it in Instagram.'); }
+      catch (_) { prompt('Copy this DM:', t); }
+      return;
+    }
+    if (b.dataset.set) {
+      b.disabled = true;
+      try { await Api.patch(`/scout/leads/${b.dataset.id}/`, { status: b.dataset.set }); await Promise.all([list(), summary()]); }
+      catch (err) { Toast.error((err && err.detail) || 'Could not update.'); b.disabled = false; }
+    }
+  });
+  document.getElementById('sc-tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#sc-tabs button').forEach(x => x.classList.toggle('on', x === b));
+    status = b.dataset.s; list();
+  });
+  let t; document.getElementById('sc-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { q = e.target.value.trim(); list(); }, 300); });
+  document.getElementById('sc-more').onclick = () => { page += 1; list(false); };
+  document.getElementById('sc-run').onclick = async e => {
+    const b = e.target; b.disabled = true; b.textContent = 'Starting…';
+    try { const r = await Api.post('/scout/run/', {}); Toast.success(r.result); setTimeout(() => { list(); summary(); }, 90000); }
+    catch (err) { Toast.error('Search failed. Try again in a few minutes.'); }
+    finally { b.disabled = false; b.textContent = '🔎 Search now'; }
+  };
+  summary(); list();
+})();
+</script>
+{% endblock %}

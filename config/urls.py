@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/v1/affiliates/",    include("affiliates.urls")),
     path("api/v1/ads/",           include("ads.urls")),
     path("api/v1/assistant/",     include("autopilot.urls")),
+    path("api/v1/scout/",         include("scout.urls")),
 
     # ── API docs ───────────────────────────────────────────────────────────
     path("api/v1/schema/", SpectacularAPIView.as_view(),         name="schema"),
@@ -42,6 +43,7 @@ urlpatterns = [
     path("manifest.json",serve, {"document_root": os.path.join(settings.BASE_DIR, "static"), "path": "manifest.json"}),
 
     # ── Frontend (server-rendered pages) ──────────────────────────────────
+    path("", include("scout.urls_public")),
     path("", include("frontend.urls")),
 ]
 

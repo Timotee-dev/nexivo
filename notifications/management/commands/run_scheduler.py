@@ -74,6 +74,21 @@ def _autopilot_payouts(first_run):
     return payout_watchdog()
 
 
+def _scout_find(first_run):
+    from scout.jobs import find
+    return find(first_run)
+
+
+def _scout_send(first_run):
+    from scout.jobs import send
+    return send(first_run)
+
+
+def _scout_sync(first_run):
+    from scout.jobs import sync
+    return sync(first_run)
+
+
 # (name, every N seconds, job). Payments are checked before reservations are
 # released, so a paid booking is confirmed rather than expired.
 JOBS = [
@@ -87,6 +102,10 @@ JOBS = [
     ("autopilot-health", 900, _autopilot_health),
     ("autopilot-followups", 3600, _autopilot_followups),
     ("autopilot-payouts", 6 * 3600, _autopilot_payouts),
+    # Organiser finder: search for new organisers, email them, notice replies and sign-ups.
+    ("scout-find", 3600, _scout_find),
+    ("scout-send", 900, _scout_send),
+    ("scout-sync", 3600, _scout_sync),
 ]
 
 

@@ -1,0 +1,7 @@
+<!doctype html>
+<html><body style="margin:0;padding:0;background:#ffffff">
+<div style="max-width:560px;margin:0 auto;padding:24px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222">
+{% for p in paragraphs %}<p style="margin:0 0 14px">{{ p|urlize }}</p>{% endfor %}
+<p style="margin:18px 0 0">Nexora<br>Nexivo Team<br><a href="{{ site }}" style="color:#9a7b1f">{{ site }}</a></p>
+<p style="margin:28px 0 0;font-size:12px;color:#888">Don't want emails like this? <a href="{{ unsubscribe_url }}" style="color:#888">Click here</a> and we won't contact you again.</p>
+</div></body></html>

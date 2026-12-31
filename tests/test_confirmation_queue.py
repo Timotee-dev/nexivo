@@ -252,7 +252,9 @@ class SchedulerTest(TestCase):
 
     def test_real_jobs_run_cleanly_on_an_empty_database(self):
         from django.core.management import call_command
-        call_command("run_scheduler", "--once")
+        # the organiser finder must not search the real web from tests
+        with patch("scout.jobs.start_search", return_value=True):
+            call_command("run_scheduler", "--once")
 
 
 class RejectedEmailIsNotMarkedSentTest(TestCase):
