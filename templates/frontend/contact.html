@@ -63,18 +63,39 @@
   </div>
 </div>
 <script>
-function submitContact() {
+async function submitContact() {
   const name = document.getElementById('cf-name').value.trim();
   const email = document.getElementById('cf-email').value.trim();
   const subject = document.getElementById('cf-subject').value.trim();
   const message = document.getElementById('cf-message').value.trim();
   const status = document.getElementById('cf-status');
+  const btn = document.querySelector('#contact-form button');
   if (!name || !email || !message) { Toast.error('Please fill in all required fields.'); return; }
-  // Send via mailto as simple fallback
-  window.location.href = `mailto:teetimo29@gmail.com?subject=${encodeURIComponent(subject || 'Support Request')}&body=${encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`)}`;
-  status.style.display = '';
-  status.style.color = 'var(--success)';
-  status.textContent = '✅ Opening your email client...';
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = localStorage.getItem('nexivo_access');
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const res = await fetch('/api/v1/assistant/contact/', { method: 'POST', headers,
+      body: JSON.stringify({ name, email, subject, message }) });
+    const data = await res.json().catch(() => ({}));
+    status.style.display = '';
+    if (res.status === 429) {
+      status.style.color = 'var(--error)';
+      status.textContent = "You've sent several messages already. Please wait a while, or email teetimo29@gmail.com.";
+      return;
+    }
+    if (!res.ok) throw new Error();
+    status.style.color = 'var(--text)';
+    status.style.textAlign = 'left';
+    status.style.whiteSpace = 'pre-wrap';
+    status.textContent = '✅ Sent. We\'ve also emailed this answer to ' + email + ':\n\n' + (data.text || '');
+    ['cf-subject', 'cf-message'].forEach(id => document.getElementById(id).value = '');
+  } catch (e) {
+    status.style.display = '';
+    status.style.color = 'var(--error)';
+    status.textContent = "Couldn't send right now. Please email teetimo29@gmail.com instead.";
+  } finally { btn.disabled = false; btn.textContent = 'Send Message'; }
 }
 </script>
 {% endblock %}

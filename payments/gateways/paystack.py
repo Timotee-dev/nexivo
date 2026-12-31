@@ -118,6 +118,19 @@ class PaystackClient(BaseGatewayClient):
         computed = hmac.new(self.secret_key.encode(), payload_body, hashlib.sha512).hexdigest()
         return hmac.compare_digest(computed, signature)
 
+    def get_subaccount(self, *, subaccount_code):
+        """The subaccount as Paystack has it: bank, account, active, verified."""
+        return self._request("GET", f"/subaccount/{subaccount_code}").get("data", {}) or {}
+
+    def list_settlements(self, *, subaccount_code, from_date=None, to_date=None):
+        """Payouts Paystack made (or tried to make) to one subaccount, newest first."""
+        params = {"subaccount": subaccount_code, "perPage": 50}
+        if from_date:
+            params["from"] = from_date.isoformat()
+        if to_date:
+            params["to"] = to_date.isoformat()
+        return self._request("GET", "/settlement", params=params).get("data", []) or []
+
     def list_transactions(self, *, from_date, to_date):
         data = self._request(
             "GET", "/transaction",

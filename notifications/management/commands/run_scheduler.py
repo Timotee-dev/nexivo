@@ -59,6 +59,21 @@ def _host_results(first_run):
     return f"results sent {send_host_event_results_task()}"
 
 
+def _autopilot_health(first_run):
+    from autopilot.jobs import daily_health
+    return daily_health()
+
+
+def _autopilot_followups(first_run):
+    from autopilot.jobs import host_followups
+    return host_followups()
+
+
+def _autopilot_payouts(first_run):
+    from autopilot.jobs import payout_watchdog
+    return payout_watchdog()
+
+
 # (name, every N seconds, job). Payments are checked before reservations are
 # released, so a paid booking is confirmed rather than expired.
 JOBS = [
@@ -68,6 +83,10 @@ JOBS = [
     # Asks Brevo whether each upcoming buyer really received their ticket.
     ("verify-with-brevo", 6 * 3600, _verify_with_brevo),
     ("host-results", 3600, _host_results),
+    # Autopilot: the daily check runs once after 8 AM Lagos time (it checks the hour itself).
+    ("autopilot-health", 900, _autopilot_health),
+    ("autopilot-followups", 3600, _autopilot_followups),
+    ("autopilot-payouts", 6 * 3600, _autopilot_payouts),
 ]
 
 

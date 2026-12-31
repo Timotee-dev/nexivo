@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">{{ headline }}</h2>
+<p style="margin:0 0 16px;line-height:1.6">Hi {{ name }},</p>
+<p style="margin:0 0 16px;line-height:1.6">{{ message|linebreaksbr }}</p>
+{% if action_url %}<p style="margin:0 0 20px"><a href="{{ action_url }}" style="display:inline-block;background:#111;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">{{ action_label }}</a></p>{% endif %}
+<p style="margin:0;line-height:1.6">Nexora<br>Payments Team, Nexivo</p>
+{% endblock %}

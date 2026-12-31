@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">{% if second %}Your event is still a draft{% else %}You're one click from going live{% endif %}</h2>
+<p style="margin:0 0 16px;line-height:1.6">Hi {{ host_name }}, <strong>{{ event_title }}</strong> is saved as a draft, so nobody can see it or buy tickets yet.</p>
+{% if not has_bank and is_paid %}<p style="margin:0 0 16px;line-height:1.6">It has paid tickets, so add your bank account first (it takes a minute): <a href="{{ bank_url }}">{{ bank_url }}</a></p>{% endif %}
+<p style="margin:0 0 24px;line-height:1.6">Open it, check the details and click <strong>Publish</strong>. You'll get a link to share straight away.</p>
+<p style="margin:0 0 20px"><a href="{{ manage_url }}" style="display:inline-block;background:#111;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Publish my event</a></p>
+<p style="margin:0;line-height:1.6">Was it just a test? You can ignore this email.<br>Need help? Reply and we'll sort it out.<br><br>Nexora<br>Nexivo Team</p>
+{% endblock %}

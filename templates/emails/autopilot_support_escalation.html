@@ -1,0 +1,15 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">Someone needs a person 🙋</h2>
+<p style="margin:0 0 16px;line-height:1.6">Nexivo's assistant answered this message but passed it to you to follow up. Reply straight to <strong>{{ email }}</strong>.</p>
+<div style="background:#f6f6f6;border-radius:8px;padding:14px 16px;margin:0 0 20px;line-height:1.6">{{ message|linebreaksbr }}</div>
+<table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:14px">
+  <tr><td style="padding:6px 0;color:#6b6b6b">From</td><td style="padding:6px 0;text-align:right">{{ name }} · {{ email }}</td></tr>
+  <tr><td style="padding:6px 0;color:#6b6b6b">Account</td><td style="padding:6px 0;text-align:right">{{ account }}</td></tr>
+  <tr><td style="padding:6px 0;color:#6b6b6b">Topic</td><td style="padding:6px 0;text-align:right">{{ intent }} ({{ confidence }} sure)</td></tr>
+  <tr><td style="padding:6px 0;color:#6b6b6b">What it did</td><td style="padding:6px 0;text-align:right">{{ action }}</td></tr>
+  <tr><td style="padding:6px 0;color:#6b6b6b">Via</td><td style="padding:6px 0;text-align:right">{{ channel }} · {{ when }}</td></tr>
+</table>
+<p style="margin:0 0 6px;color:#6b6b6b;font-size:13px">What the assistant told them:</p>
+<div style="border-left:3px solid #c9a227;padding:4px 12px;line-height:1.6;font-size:14px">{{ answer|linebreaksbr }}</div>
+{% endblock %}

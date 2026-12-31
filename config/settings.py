@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "marketers",
     "affiliates",
     "ads",
+    "autopilot",
 ]
 
 # ── Middleware ─────────────────────────────────────────────────────────────
@@ -205,6 +206,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/minute",
         "user": "300/minute",
+        "assistant": "20/minute",
+        "assistant_contact": "5/hour",
     },
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

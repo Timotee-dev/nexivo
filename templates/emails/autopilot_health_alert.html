@@ -1,0 +1,13 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">Nexivo needs you: {{ issues|length }} thing{{ issues|length|pluralize }} to look at</h2>
+<p style="margin:0 0 16px;line-height:1.6">The daily check found something it couldn't fix by itself. Everything else is running normally.</p>
+{% for i in issues %}
+<div style="border:1px solid #eee;border-radius:8px;padding:12px 14px;margin:0 0 12px">
+  <strong>{{ i.title }}</strong>
+  <div style="margin-top:6px;line-height:1.6;font-size:14px;color:#444">{{ i.detail|linebreaksbr }}</div>
+  {% if i.url %}<div style="margin-top:8px"><a href="{{ i.url }}">Open</a></div>{% endif %}
+</div>
+{% endfor %}
+<p style="margin:16px 0 0;color:#6b6b6b;font-size:13px">Checked {{ when }}. Fixed automatically this run: {{ fixed|default:"nothing needed" }}.</p>
+{% endblock %}

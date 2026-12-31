@@ -1,0 +1,13 @@
+{% extends "emails/base_email.html" %}
+{% block body %}
+<h2 style="margin:0 0 16px;font-size:20px">Ready to put your first event on Nexivo?</h2>
+<p style="margin:0 0 16px;line-height:1.6">Hi {{ host_name }}, thanks for signing up as a host. Getting your event live takes about 3 minutes:</p>
+<ol style="margin:0 0 20px;padding-left:20px;line-height:1.8">
+  {% if not has_bank %}<li>Add your bank account so ticket money goes straight to you: <a href="{{ bank_url }}">{{ bank_url }}</a></li>{% endif %}
+  <li>Create your event: name, date, venue, flyer and ticket prices (or free)</li>
+  <li>Click <strong>Publish</strong> and share your link</li>
+</ol>
+<p style="margin:0 0 24px;line-height:1.6">You keep 95% of every ticket, payouts land in your bank the next business day, and every buyer gets a QR ticket you can scan at the gate from your phone.</p>
+<p style="margin:0 0 20px"><a href="{{ create_url }}" style="display:inline-block;background:#111;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Create my event</a></p>
+<p style="margin:0;line-height:1.6">Questions? Just reply to this email.<br><br>Nexora<br>Nexivo Team</p>
+{% endblock %}
