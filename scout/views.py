@@ -92,7 +92,7 @@ class ScoutSummaryView(APIView):
 
     def get(self, request):
         from scout.outreach import get_sender, sent_today
-        from scout.search import provider_name
+        from scout.search import available
         from django.conf import settings
         by_status = dict(Lead.objects.values_list("status").annotate(n=Count("id")))
         by_source = dict(Lead.objects.values_list("source").annotate(n=Count("id")))
@@ -106,10 +106,12 @@ class ScoutSummaryView(APIView):
             "emailed_today": sent_today(),
             "daily_limit": settings.SCOUT_DAILY_LIMIT,
             "sender": sender.name if sender else "",
-            "search_engine": provider_name(),
+            "search_engines": available(),
+            "search_engine": available()[0],
             "enabled": settings.SCOUT_ENABLED,
             "searches_done": SearchRun.objects.count(),
-            "last_search": SearchRun.objects.order_by("-ran_at").values("query", "ran_at", "new_leads").first(),
+            "last_search": SearchRun.objects.order_by("-ran_at").values("query", "ran_at", "new_leads", "provider",
+                                                                         "results").first(),
         })
 
 

@@ -103,9 +103,11 @@
     if (!s.enabled) notes.push(['', 'The finder is switched off (SCOUT_ENABLED=False on Render).']);
     if (!s.sender) notes.push(['', '<b>Emails aren\'t going out yet.</b> Organisers are being found and saved, but nothing is sent until a sender is connected: your Gmail (recommended) or a separate Brevo account. Ask Claude to connect it.']);
     else notes.push(['ok', `Emails go out by themselves through <b>${E(s.sender === 'gmail' ? 'your Gmail' : 'Brevo (outreach account)')}</b>, up to ${fmt(s.daily_limit)} a day, Monday–Saturday, 9 AM–6 PM in each organiser's time zone.`]);
-    notes.push([s.search_engine === 'duckduckgo' ? '' : 'ok', s.search_engine === 'duckduckgo'
-      ? 'Searching with DuckDuckGo (free, no key). It works but finds fewer organisers. A free Serper key (2,500 Google searches) makes it much stronger.'
-      : `Searching Google results via <b>${E(s.search_engine)}</b>.`]);
+    const paid = ['tavily', 'serper', 'google', 'brave'].includes(s.search_engine);
+    const last = s.last_search ? ` Last search: ${E(s.last_search.results)} results via ${E(s.last_search.provider)}, ${new Date(s.last_search.ran_at).toLocaleString()}.` : ' No searches yet.';
+    notes.push([paid ? 'ok' : '', (paid
+      ? `Searching with <b>${E(s.search_engine)}</b>, with free engines as backup.`
+      : 'Searching with free engines (Bing, then DuckDuckGo). A free Tavily key (1,000 searches a month) makes it find far more.') + last]);
     document.getElementById('sc-notes').innerHTML = notes.map(([c, t]) => `<div class="sc-note ${c ? 'sc-note--ok' : ''}">${t}</div>`).join('');
   }
 

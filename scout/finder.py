@@ -45,18 +45,20 @@ def run(n_queries=4, pause=3.0, fetch=True):
     from scout.models import SearchRun
     ran = dict(SearchRun.objects.values_list("query", "ran_at"))
     batch = queries.next_batch(ran, n=n_queries)
-    total_new, errors = 0, 0
+    total_new, errors, done, used = 0, 0, 0, set()
     for i, (q, source, city, country) in enumerate(batch):
         if i and pause:
             time.sleep(pause)
         try:
             provider, results = search.search(q)
+            used.add(provider)
         except Exception as exc:
             errors += 1
             logger.warning("Search failed (%s): %s", q, exc)
             if errors >= 2:
                 break          # the search engine is refusing us: try again next run
             continue
+        done += 1
         new = 0
         for r in results:
             try:
@@ -69,4 +71,4 @@ def run(n_queries=4, pause=3.0, fetch=True):
         SearchRun.objects.update_or_create(query=q, defaults={"provider": provider, "results": len(results),
                                                                "new_leads": new, "ran_at": timezone.now()})
         total_new += new
-    return f"{len(batch)} searches, {total_new} new organisers, {errors} errors"
+    return f"{done} searches via {', '.join(sorted(used)) or 'none'}, {total_new} new organisers, {errors} errors"

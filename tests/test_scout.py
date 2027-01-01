@@ -249,6 +249,10 @@ class PagesTest(TestCase):
 
 
 class SearchProvidersTest(TestCase):
+    def setUp(self):
+        from scout import search
+        search._resting.clear()
+
     def test_duckduckgo_results_are_parsed(self):
         html = ('<div class="result"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg='
                 'https%3A%2F%2Fwww.instagram.com%2Fwavenation_ng%2F&amp;rut=1">Wave Nation (@wavenation_ng)</a>'
@@ -256,12 +260,11 @@ class SearchProvidersTest(TestCase):
         resp = MagicMock(status_code=200, text=html)
         from scout import search
         with patch("scout.search.requests.post", return_value=resp):
-            name, results = search.search("x")
-        self.assertEqual(name, "duckduckgo")
+            results = search._duckduckgo("x", 10)
         self.assertEqual(results[0]["url"], "https://www.instagram.com/wavenation_ng/")
         self.assertEqual(results[0]["snippet"], "Tickets for Wave Fest 2027")
 
-    @override_settings(SERPER_API_KEY="k")
+    @override_settings(SERPER_API_KEY="k", TAVILY_API_KEY="")
     def test_serper_used_when_key_set(self):
         resp = MagicMock(status_code=200)
         resp.json.return_value = {"organic": [{"title": "t", "link": "https://a.test", "snippet": "s"}]}
@@ -270,3 +273,50 @@ class SearchProvidersTest(TestCase):
             name, results = search.search("q")
         self.assertEqual((name, results[0]["url"]), ("serper", "https://a.test"))
         self.assertEqual(p.call_args.kwargs["headers"]["X-API-KEY"], "k")
+
+
+class FallbackSearchTest(TestCase):
+    def setUp(self):
+        from scout import search
+        search._resting.clear()
+
+    def test_falls_back_to_bing_when_duckduckgo_is_blocked(self):
+        import requests
+        from scout import search
+        bing_html = ('<ol id="b_results"><li class="b_algo"><h2><a href="https://www.instagram.com/wavenation_ng/">'
+                     'Wave Nation (@wavenation_ng)</a></h2><div class="b_caption"><p>Tickets for Wave Fest 2027</p>'
+                     '</div></li></ol>')
+        ok = MagicMock(status_code=200, text=bing_html)
+        with override_settings(TAVILY_API_KEY="", SERPER_API_KEY=""), \
+             patch("scout.search.requests.get", return_value=ok):
+            name, results = search.search("q")
+        self.assertEqual(name, "bing")
+        self.assertEqual(results[0]["url"], "https://www.instagram.com/wavenation_ng/")
+        self.assertEqual(results[0]["snippet"], "Tickets for Wave Fest 2027")
+
+    @override_settings(TAVILY_API_KEY="tvly-x")
+    def test_tavily_first_then_next_engine_on_failure(self):
+        import requests
+        from scout import search
+        good = MagicMock(status_code=200)
+        good.json.return_value = {"results": [{"title": "t", "url": "https://a.test", "content": "c"}]}
+        with patch("scout.search.requests.post", return_value=good):
+            self.assertEqual(search.search("q")[0], "tavily")
+        bing = MagicMock(status_code=200, text='<ol id="b_results"></ol>')
+        with patch("scout.search.requests.post", side_effect=requests.ConnectTimeout("x")), \
+             patch("scout.search.requests.get", return_value=bing):
+            name, results = search.search("q2")
+        self.assertEqual((name, results), ("bing", []))
+        # tavily is now resting, so the next search goes straight to bing
+        with patch("scout.search.requests.post") as post, patch("scout.search.requests.get", return_value=bing):
+            search.search("q3")
+        post.assert_not_called()
+
+    def test_every_engine_failing_raises(self):
+        import requests
+        from scout import search
+        with override_settings(TAVILY_API_KEY="", SERPER_API_KEY=""), \
+             patch("scout.search.requests.get", side_effect=requests.ConnectTimeout("x")), \
+             patch("scout.search.requests.post", side_effect=requests.ConnectTimeout("x")):
+            with self.assertRaises(search.SearchError):
+                search.search("q")

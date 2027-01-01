@@ -414,6 +414,7 @@ NEXORA_ALERT_EMAILS = config("NEXORA_ALERT_EMAILS", default="teetimo29@gmail.com
 SCOUT_ENABLED = config("SCOUT_ENABLED", default=True, cast=bool)
 SCOUT_DAILY_LIMIT = config("SCOUT_DAILY_LIMIT", default=30, cast=int)
 SCOUT_SEARCHES_PER_RUN = config("SCOUT_SEARCHES_PER_RUN", default=4, cast=int)
+TAVILY_API_KEY = config("TAVILY_API_KEY", default="")
 SERPER_API_KEY = config("SERPER_API_KEY", default="")
 GOOGLE_CSE_KEY = config("GOOGLE_CSE_KEY", default="")
 GOOGLE_CSE_ID = config("GOOGLE_CSE_ID", default="")
